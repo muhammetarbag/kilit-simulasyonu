@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="tr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -56,7 +56,7 @@
   <h1>KİLİT</h1>
   <p>Kesitin içi: pinler, yaylar, kesme çizgisi. Maymuncuğu anahtar kanalına sok,<br>sıkışan pini bul, tam kesme çizgisinde bırak.</p>
   <div id="locks"></div>
-  <p><span class="key">Space</span> seçili kilidi aç · <span class="key">1–7</span> kilit seç</p>
+  <p><span class="key">Space</span> seçili kilidi aç · <span class="key">1–7</span> kilidi seç ve başla</p>
   <p class="dim">? tüm kontroller</p>
 </div></div>
 
@@ -71,7 +71,7 @@
   <h1 id="over-title">AÇILDI</h1>
   <p id="over-detail"></p>
   <p id="over-best" class="key"></p>
-  <p>Sonraki kilit için <span class="key">Space</span></p>
+  <p id="over-next">Sonraki kilit için <span class="key">Space</span></p>
 </div></div>
 
 <div id="help" class="screen"><div>
@@ -82,10 +82,10 @@
     <tr><td class="key">↑ ↓ / W S</td><td>Maymuncuk yukarı aşağı</td></tr>
     <tr><td class="key">[ ]</td><td>Tansiyon azalt / artır</td></tr>
     <tr><td class="key">Tekerlek</td><td>Tansiyon</td></tr>
-    <tr><td class="key">R</td><td>Tansiyonu bırak, pinler düşsün</td></tr>
-    <tr><td class="key">H</td><td>Sıkışan pini göster</td></tr>
+    <tr><td class="key">R</td><td>Pinleri sıfırla, tansiyon normale dönsün</td></tr>
+    <tr><td class="key">H</td><td>İpucu çizgisi aç / kapat</td></tr>
     <tr><td class="key">Space</td><td>Başla, sonraki kilit</td></tr>
-    <tr><td class="key">1 – 7</td><td>Başlık ekranında kilit seç</td></tr>
+    <tr><td class="key">1 – 7</td><td>Başlık ekranında kilidi seç ve başla</td></tr>
     <tr><td class="key">Esc / P</td><td>Duraklat, devam</td></tr>
     <tr><td class="key">Q</td><td>Oyun listesine dön</td></tr>
     <tr><td class="key">M</td><td>Ses aç / kapat</td></tr>
@@ -221,8 +221,9 @@ addEventListener('resize', () => {
 // frame for the screens, and once per simulation step inside update(), so a press is never lost or doubled.
 const ACTIONS = {
   left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
-  action: ['Space', 'Enter'], pause: ['Escape', 'KeyP'], leave: ['KeyQ'], mute: ['KeyM'], help: ['Slash'],
+  action: ['Space', 'Enter'], pause: ['Escape', 'KeyP'], leave: ['KeyQ'], mute: ['KeyM'], help: ['Slash', 'Comma'],
   tensionDown: ['BracketLeft', 'Minus'], tensionUp: ['BracketRight', 'Equal'], resetLock: ['KeyR'],
+  hint: ['KeyH'],
 };
 const _held = new Set(), _pressed = new Set(), _stepPressed = new Set();
 let _inStep = false;
@@ -326,7 +327,7 @@ const LOCKS = [
   { name: 'ALTILI', sub: '6 pin · dar tolerans', count: 6, kinds: [STD, STD, STD, STD, STD, STD], tol: 0.11 },
   { name: 'SPOOLLU', sub: '5 pin · 2 spool', count: 5, kinds: [STD, SPOOL, STD, SPOOL, STD], tol: 0.11 },
   { name: 'SERRATLI', sub: '5 pin · serrat + spool', count: 5, kinds: [STD, SERR, STD, SERR, SPOOL], tol: 0.1 },
-  { name: 'YÜKSEK GÜVENLİK', sub: '6 pin · mantar + spool', count: 6, kinds: [STD, MUSH, SPOOL, SERR, STD, SPOOL], tol: 0.09 },
+  { name: 'YÜKSEK GÜVENLİK', sub: '6 pin · mantar + spool + serrat', count: 6, kinds: [STD, MUSH, SPOOL, SERR, STD, SPOOL], tol: 0.09 },
   { name: 'ARABA KAPISI', sub: '6 wafer · dar kanal', count: 6, kinds: [WAFER, WAFER, WAFER, WAFER, WAFER, WAFER], tol: 0.1, wafer: true },
 ];
 
@@ -334,7 +335,7 @@ const LOCKS = [
 // Durum
 // ---------------------------------------------------------------------------
 let lock = null, root = null, levelIndex = 0, opened = 0, elapsed = 0, openDone = false, runComplete = false;
-let hintOn = true, tension = 0.62, tensionTarget = 0.62, statusWas = '';
+let hintOn = true, hintPref = null, tension = 0.62, tensionTarget = 0.62, statusWas = '';
 const pickTool = { x: -4.4, y: KEY_FLOOR + 0.46, tx: -4.4, ty: KEY_FLOOR + 0.46, mouse: false };
 const MAT = {}, TEX = {}, _ray = new THREE.Raycaster();
 const _pickPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -Z_PICK);
@@ -791,7 +792,7 @@ function buildLock(index) {
   elapsed = 0;
   openDone = false;
   statusWas = '';
-  hintOn = level.hint === true;
+  hintOn = hintPref === null ? level.hint === true : hintPref;
 
   layoutAll();
   $('lock-name').textContent = level.name;
@@ -935,6 +936,9 @@ function finishOpen() {
   const last = opened >= LOCKS.length;
   if (last) runComplete = true;
   levelIndex = (lock.index + 1) % LOCKS.length;
+  $('over-next').innerHTML = last
+    ? 'Baştan oynamak için <span class="key">Space</span>'
+    : 'Sonraki kilit için <span class="key">Space</span>';
   endRound(true, {
     title: last ? 'HEPSİ AÇILDI' : 'AÇILDI',
     detail: `${lock.level.name} · ${elapsed.toFixed(1)} sn · ${opened}/${LOCKS.length} kilit`,
@@ -950,6 +954,7 @@ function stepMechanics(dt) {
   if (isHeld('tensionDown')) tensionTarget = Math.max(0, tensionTarget - 0.55 * dt);
   if (isHeld('tensionUp')) tensionTarget = Math.min(1, tensionTarget + 0.55 * dt);
   if (wasPressed('resetLock')) { dropPins(); tensionTarget = 0.62; }
+  if (wasPressed('hint')) { hintOn = !hintOn; hintPref = hintOn; }
 
   readPick(dt);
 
@@ -982,7 +987,7 @@ function stepMechanics(dt) {
     }
 
     if (pin.lift > pin.setLift + 0.06 && tension > 0.12) overset(pin);
-    else if (bound === pin && Math.abs(pin.lift - pin.setLift) <= lock.level.tol && tension > 0.12) setPin(pin);
+    else if (bound === pin && !pin.overset && Math.abs(pin.lift - pin.setLift) <= lock.level.tol && tension > 0.12) setPin(pin);
   }
 
   const setCount = lock.pins.filter(pin => pin.set).length;
@@ -1110,7 +1115,7 @@ function resized() {
 }
 
 function screenInput(code) {
-  if (code === 'KeyH') { hintOn = !hintOn; return true; }
+  if (code === 'KeyH') { hintOn = !hintOn; hintPref = hintOn; return true; }
   const digit = /^Digit([1-9])$/.exec(code);
   if (digit) {
     const index = Number(digit[1]) - 1;
@@ -1192,6 +1197,8 @@ function frame() {
     else if (wasPressed('leave') && history.length > 1) history.back();   // back to Game Vibes, mid-round
   } else if (wasPressed('pause')) {
     show('paused');
+  } else if (wasPressed('leave') && history.length > 1) {
+    history.back();                                      // back to Game Vibes, mid-round
   } else {
     _accumulator += dt;
     for (let steps = 0; _accumulator >= STEP && steps < 12 && state === 'playing'; steps++) {

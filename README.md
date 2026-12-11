@@ -1,6 +1,6 @@
 # Kilit — maymuncuk simülasyonu
 
-Çelik kapı ve araba kapısı kilitlerinin **kesitini** gösteren, maymuncukla pin set ederek açtığın bir tarayıcı oyunu. Tek HTML dosyası, three.js ile çizilmiş; kurulum yok.
+Çelik kapı ve araba kapısı kilitlerinin **kesitini** gösteren, maymuncukla pin set ederek açtığın bir tarayıcı oyunu. Tek sayfa: `index.html` ve yanındaki `three.min.js`; kurulum ve derleme yok.
 
 ![Kilit kesiti: pinler, yaylar, kesme çizgisi ve maymuncuk](screenshot.png)
 
@@ -22,12 +22,12 @@ python3 -m http.server 8000    # http://localhost:8000
 | `←` `→` / `A` `D` | Maymuncuk sağa sola |
 | `↑` `↓` / `W` `S` | Maymuncuk yukarı aşağı |
 | `[` `]` / tekerlek | Tansiyonu azalt / artır |
-| `R` | Tansiyonu bırak, pinler düşsün |
-| `H` | Sıkışan pini göster |
+| `R` | Pinleri sıfırla, tansiyon normale dönsün |
+| `H` | İpucu çizgisini aç / kapat (tur sırasında da çalışır) |
 | `Space` | Başla, sonraki kilit |
-| `1` – `7` | Başlık ekranında kilit seç |
+| `1` – `7` | Başlık ekranında kilidi seç ve başla |
 | `Esc` / `P` | Duraklat |
-| `Q` | Oyun listesine dön |
+| `Q` | Oyun listesine dön (tur sırasında da) |
 | `M` | Ses aç / kapat |
 
 ## Kilitler
@@ -48,7 +48,7 @@ python3 -m http.server 8000    # http://localhost:8000
 - **Set penceresi**: pinin üstü kesme çizgisine `tol` kadar yaklaşınca set olur. Fazla itersen **overset** — pin yuvasına sıkışır, `R` ile sıfırlanır.
 - **Spool / mantar**: pinin bel çizgisi kesme çizgisine gelince *sahte set* olur, tapon geri kaçar. Tansiyon `0.45` üstündeyken pin daha yukarı çıkmaz; `[` ile gevşetip gerçek seti yaparsın.
 - **Serrat**: gövdesindeki üç çentik yükselirken tık sesi verir, gerçek set daha yukarıda.
-- **Wafer**: pulun ortasındaki geçit kesme çizgisine gelmeden tapon dönmez.
+- **Wafer**: pul, üst kenarı kesme çizgisine oturmadan dönmeyi bırakmaz; ortasındaki slot maymuncuğun oturduğu yuvadır.
 
 ## Omarchy Game Vibes
 
