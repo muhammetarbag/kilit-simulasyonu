@@ -1,0 +1,1227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kilit</title>
+<meta name="description" content="Çelik kapı ve araba kilidinin içini maymuncukla aç">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--background); color: var(--foreground); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace; }
+  canvas { display: block; }
+  #hud { position: fixed; inset: 0 0 auto 0; display: flex; justify-content: space-between; align-items: baseline; gap: 20px; padding: 18px 26px; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; pointer-events: none; }
+  #hud b { font-weight: 600; }
+  #clock { font-size: 22px; letter-spacing: 0.04em; color: var(--accent); }
+  .dim { color: color-mix(in srgb, var(--foreground) 68%, var(--background)); }
+  #tension { position: fixed; left: 26px; bottom: 24px; width: 210px; display: flex; flex-direction: column; gap: 8px; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: color-mix(in srgb, var(--foreground) 72%, var(--background)); pointer-events: none; }
+  .ten-bar { position: relative; height: 7px; border-radius: 4px; background: color-mix(in srgb, var(--foreground) 13%, transparent); }
+  #ten-fill { display: block; height: 100%; width: 62%; border-radius: 4px; background: var(--accent); }
+  #ten-fill.bad { background: var(--red); }
+  #ten-tick { position: absolute; left: 45%; top: -3px; bottom: -3px; width: 2px; border-radius: 1px; background: color-mix(in srgb, var(--green) 80%, transparent); display: none; }
+  #status { position: fixed; left: 0; right: 0; bottom: 24px; text-align: center; font-size: 13px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: color-mix(in srgb, var(--foreground) 88%, var(--background)); pointer-events: none; }
+  #status.bad { color: var(--red); }
+  body:not(.playing) #status, body:not(.playing) #tension { display: none; }
+  .screen { position: fixed; inset: 0; display: none; place-items: center; text-align: center; pointer-events: none; background: color-mix(in srgb, var(--background) 58%, transparent); }
+  .screen.show { display: grid; }
+  .screen > div { padding: 30px 38px; border-radius: 16px; background: color-mix(in srgb, var(--background) 92%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent); max-width: min(720px, 90vw); }
+  .screen h1 { margin: 0 0 12px; font-size: 50px; letter-spacing: 0.22em; color: var(--accent); font-weight: 600; }
+  .screen p { margin: 9px 0; font-size: 14px; line-height: 1.55; }
+  .key { color: var(--accent); }
+  #locks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 20px 0 10px; }
+  #locks button { pointer-events: auto; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; padding: 9px 12px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent); background: color-mix(in srgb, var(--foreground) 5%, transparent); color: var(--foreground); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+  #locks button b { font-weight: 600; letter-spacing: 0.08em; }
+  #locks button span { font-size: 11px; color: color-mix(in srgb, var(--foreground) 68%, var(--background)); }
+  #locks button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  #help table { margin: 14px auto; border-spacing: 18px 5px; font-size: 13px; text-align: left; }
+</style>
+<!-- three.js 0.180 and its bloom passes, as one global THREE. It sits next to
+     this file so the page runs from a file, a static server, or GitHub Pages
+     alike; a page opened from a file can load a script next to it but not a
+     module. -->
+<script src="three.min.js"></script>
+</head>
+<body>
+<div id="hud">
+  <span><b id="lock-name">—</b> <span id="lock-sub" class="dim"></span></span>
+  <span id="clock">0.0<span class="dim"> sn</span></span>
+  <span><span id="score">0</span><span class="dim"> / 7 kilit · rekor </span><span id="best">—</span></span>
+</div>
+
+<div id="tension">
+  <div class="ten-bar"><i id="ten-fill"></i><b id="ten-tick"></b></div>
+  <span>TANSİYON · [ ] veya tekerlek</span>
+</div>
+<div id="status"></div>
+
+<div id="title" class="screen show"><div>
+  <h1>KİLİT</h1>
+  <p>Kesitin içi: pinler, yaylar, kesme çizgisi. Maymuncuğu anahtar kanalına sok,<br>sıkışan pini bul, tam kesme çizgisinde bırak.</p>
+  <div id="locks"></div>
+  <p><span class="key">Space</span> seçili kilidi aç · <span class="key">1–7</span> kilit seç</p>
+  <p class="dim">? tüm kontroller</p>
+</div></div>
+
+<div id="paused" class="screen"><div>
+  <h1>DURDU</h1>
+  <p>Pinler yerinde duruyor.</p>
+  <p>Devam etmek için <span class="key">Esc</span></p>
+  <p class="leave">Oyun listesine dönmek için <span class="key">Q</span></p>
+</div></div>
+
+<div id="over" class="screen"><div>
+  <h1 id="over-title">AÇILDI</h1>
+  <p id="over-detail"></p>
+  <p id="over-best" class="key"></p>
+  <p>Sonraki kilit için <span class="key">Space</span></p>
+</div></div>
+
+<div id="help" class="screen"><div>
+  <h1>KONTROLLER</h1>
+  <table>
+    <tr><td class="key">Fare</td><td>Maymuncuğu gezdir, pinin altına sok</td></tr>
+    <tr><td class="key">← → / A D</td><td>Maymuncuk sağa sola</td></tr>
+    <tr><td class="key">↑ ↓ / W S</td><td>Maymuncuk yukarı aşağı</td></tr>
+    <tr><td class="key">[ ]</td><td>Tansiyon azalt / artır</td></tr>
+    <tr><td class="key">Tekerlek</td><td>Tansiyon</td></tr>
+    <tr><td class="key">R</td><td>Tansiyonu bırak, pinler düşsün</td></tr>
+    <tr><td class="key">H</td><td>Sıkışan pini göster</td></tr>
+    <tr><td class="key">Space</td><td>Başla, sonraki kilit</td></tr>
+    <tr><td class="key">1 – 7</td><td>Başlık ekranında kilit seç</td></tr>
+    <tr><td class="key">Esc / P</td><td>Duraklat, devam</td></tr>
+    <tr><td class="key">Q</td><td>Oyun listesine dön</td></tr>
+    <tr><td class="key">M</td><td>Ses aç / kapat</td></tr>
+  </table>
+  <p class="dim">Bir tuşa bas, kapanır</p>
+</div></div>
+
+<script type="module">
+
+// =============================================================================
+// SETTINGS — change these.
+// NAME namespaces saved data. PALETTE is the desktop's theme, which Game Vibes hands the game
+// as it opens; the colours written here only stand in without one, so leave them and take
+// every colour in the game from PALETTE.
+// =============================================================================
+const NAME = 'kilit';
+const PALETTE = themed({
+  mode: 'dark',
+  background: '#1a1b26', foreground: '#a9b1d6', accent: '#7aa2f7', muted: '#414868',
+  red: '#f7768e', green: '#9ece6a', yellow: '#e0af68', blue: '#7aa2f7', magenta: '#ad8ee6', cyan: '#449dab', orange: '#eb927b',
+});
+const BEST_IS = 'higher';                 // 'lower' for times and move counts: then only a won round can set it
+const formatScore = value => Math.floor(value).toLocaleString();
+const KEY_REPEAT = true;                 // true: a held move key repeats, for cursors on boards and cards
+
+// =============================================================================
+// THE FRAME, PART ONE: what the game builds on. Keep it; change only ACTIONS, the camera,
+// the lights and the fog. The game may use: renderer, scene, camera, sun, fitCamera, saved,
+// FIXED_SEED, random, isHeld, wasPressed, pointer, wasClicked, pick, pickPlane, sound, noise,
+// score, best, state, shake, $. Names starting with _ are the frame's alone.
+// =============================================================================
+
+// omarchy-games-vibes-launch opens the game as index.html#palette=<the current theme as JSON>, and
+// `omarchy agent look page --theme` does the same for another theme. #seed=1 replays the same round.
+function launchParam(name) {
+  return new URLSearchParams(location.hash.slice(1)).get(name);
+}
+
+function themed(fallback) {
+  let current = {};
+  try { current = JSON.parse(launchParam('palette') ?? '{}'); } catch {}
+  const palette = { ...fallback };
+  for (const key of Object.keys(fallback)) {
+    const value = current[key];
+    if (key === 'mode' ? value === 'light' || value === 'dark' : /^#[0-9a-f]{6}$/i.test(value ?? '')) palette[key] = value;
+  }
+  return palette;
+}
+
+for (const [key, value] of Object.entries(PALETTE)) document.documentElement.style.setProperty(`--${key}`, value);
+
+// Saved data. Storage can fail or hold junk; the game must still run.
+const saved = {
+  get(key, fallback) { try { const v = JSON.parse(localStorage.getItem(`omarchy-game:${NAME}:${key}`)); return v ?? fallback; } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(`omarchy-game:${NAME}:${key}`, JSON.stringify(value)); } catch {} },
+  remove(key) { try { localStorage.removeItem(`omarchy-game:${NAME}:${key}`); } catch {} },
+};
+
+// Seeded randomness, so #seed=1 plays the same round on every run.
+const FIXED_SEED = launchParam('seed') !== null;
+let _seed = Number(launchParam('seed') ?? Date.now()) >>> 0;
+function random() {
+  _seed = (_seed + 0x6d2b79f5) >>> 0;
+  let t = Math.imul(_seed ^ (_seed >>> 15), _seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+// Without WebGL nothing can draw, so say so in the window rather than show a title screen that never starts.
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+} catch (error) {
+  for (const screen of document.querySelectorAll('.screen, #hud')) screen.remove();
+  document.body.insertAdjacentHTML('beforeend', '<div class="screen show"><div><h1>NO 3D</h1><p>This game needs WebGL, and the browser could not start it on this computer.</p><p class="dim"></p></div></div>');
+  document.querySelector('.screen .dim').textContent = error.message;
+  throw error;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(PALETTE.background);
+scene.fog = new THREE.Fog(PALETTE.background, 30, 70);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+
+// Lit this way, a MeshStandardMaterial shows close to its PALETTE colour in dark and light themes alike.
+const _light = PALETTE.mode === 'light';
+scene.add(new THREE.HemisphereLight('#ffffff', PALETTE.background, _light ? 0.7 : 0.9));
+const sun = new THREE.DirectionalLight('#ffffff', _light ? 1.2 : 1.5);
+sun.position.set(6, 15, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 50 });
+scene.add(sun);
+
+// Aim the camera down at a width × depth area around target, tilted from the horizontal, and back it
+// off until all four corners of the area are inside the window with a margin. Call it from resized().
+function fitCamera(width, depth, { tilt = 0.9, target = [0, 0, 0], margin = 0.9 } = {}) {
+  const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => new THREE.Vector3(target[0] + x * width / 2, target[1], target[2] + z * depth / 2));
+  const place = distance => {
+    camera.position.set(target[0], target[1] + distance * Math.sin(tilt), target[2] + distance * Math.cos(tilt));
+    camera.lookAt(...target);
+    camera.updateMatrixWorld();
+  };
+  const fits = () => corners.every(corner => {
+    if (corner.clone().applyMatrix4(camera.matrixWorldInverse).z >= 0) return false;   // behind the camera
+    const p = corner.clone().project(camera);
+    return Math.abs(p.x) <= margin && Math.abs(p.y) <= margin;
+  });
+  let near = 0.5, far = 1000;
+  for (let i = 0; i < 40; i++) {
+    const distance = (near + far) / 2;
+    place(distance);
+    if (fits()) far = distance; else near = distance;
+  }
+  place(far);
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  if (typeof resized === 'function') resized();
+});
+
+// Keys. isHeld() is what is down now. wasPressed() is what went down since it was last asked: once per
+// frame for the screens, and once per simulation step inside update(), so a press is never lost or doubled.
+const ACTIONS = {
+  left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
+  action: ['Space', 'Enter'], pause: ['Escape', 'KeyP'], leave: ['KeyQ'], mute: ['KeyM'], help: ['Slash'],
+  tensionDown: ['BracketLeft', 'Minus'], tensionUp: ['BracketRight', 'Equal'], resetLock: ['KeyR'],
+};
+const _held = new Set(), _pressed = new Set(), _stepPressed = new Set();
+let _inStep = false;
+const isHeld = action => ACTIONS[action].some(code => _held.has(code));
+const wasPressed = action => ACTIONS[action].some(code => (_inStep ? _stepPressed : _pressed).has(code));
+addEventListener('keydown', event => {
+  if (Object.values(ACTIONS).flat().includes(event.code)) event.preventDefault();
+  const moving = ['left', 'right', 'up', 'down'].some(action => ACTIONS[action].includes(event.code));
+  if (!event.repeat || (KEY_REPEAT && moving)) { _pressed.add(event.code); _stepPressed.add(event.code); }
+  _held.add(event.code);
+  _unlockSound();
+});
+addEventListener('keyup', event => _held.delete(event.code));
+addEventListener('blur', () => _held.clear());
+
+// The mouse, for games that want it. pointer.x/y run -1..1 across the window; wasClicked(button) works
+// like wasPressed (0 left, 1 middle, 2 right); pick(objects) is the nearest hit under the pointer, or null.
+const pointer = new THREE.Vector2(), _clicks = new Set(), _stepClicks = new Set(), _raycaster = new THREE.Raycaster();
+const wasClicked = (button = 0) => (_inStep ? _stepClicks : _clicks).has(button);
+renderer.domElement.addEventListener('pointermove', event => pointer.set(event.clientX / innerWidth * 2 - 1, -(event.clientY / innerHeight) * 2 + 1));
+renderer.domElement.addEventListener('pointerdown', event => { _clicks.add(event.button); _stepClicks.add(event.button); _unlockSound(); });
+renderer.domElement.addEventListener('contextmenu', event => event.preventDefault());
+document.addEventListener('mousedown', event => { if (event.target.closest('button')) event.preventDefault(); });  // a clicked button must not keep focus for Space
+function pick(objects) {
+  _raycaster.setFromCamera(pointer, camera);
+  return _raycaster.intersectObjects(objects, true)[0] ?? null;
+}
+function pickPlane(y = 0) {
+  _raycaster.setFromCamera(pointer, camera);
+  return _raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), new THREE.Vector3());
+}
+
+// Sound, synthesized so the game stays one file. Browsers allow it only after a key press or click.
+let _audio = null, _muted = saved.get('muted', false);
+function _unlockSound() {
+  try { _audio ??= new AudioContext(); _audio.resume(); } catch {}
+}
+function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volume = 0.15) {
+  if (_muted || _audio?.state !== 'running') return;
+  const t = _audio.currentTime, osc = _audio.createOscillator(), gain = _audio.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t + seconds);
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  osc.connect(gain).connect(_audio.destination);
+  osc.start(t);
+  osc.stop(t + seconds);
+}
+// Noise for knocks, thuds, explosions and mechanical clicks: lower `tone` sounds duller.
+function noise(seconds = 0.15, volume = 0.2, tone = 2000) {
+  if (_muted || _audio?.state !== 'running') return;
+  const t = _audio.currentTime, buffer = _audio.createBuffer(1, Math.ceil(_audio.sampleRate * seconds), _audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const source = _audio.createBufferSource(), filter = _audio.createBiquadFilter(), gain = _audio.createGain();
+  source.buffer = buffer;
+  filter.type = 'lowpass';
+  filter.frequency.value = tone;
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  source.connect(filter).connect(gain).connect(_audio.destination);
+  source.start(t);
+}
+
+const $ = id => document.getElementById(id);
+let state = 'title', score = 0, best = saved.get('best', null), shake = 0;
+let _helpFrom = 'title';
+
+// =============================================================================
+// THE GAME — KİLİT: çelik kapı ve araba kapısı kilidinin içi.
+//   build()            once, at load: meshes, materials, lights, anything reused
+//   reset()            before every round: put everything back to the start
+//   update(dt)         every fixed step while playing: input, movement, rules
+//   draw(dt, alpha)    optional, every frame in every state: animation and effects that change no rules
+//   resized()          optional, at load and when the window changes: fit the camera
+//   screenInput(code)  optional, keys on the title and end screens; return true to keep a key from starting
+// =============================================================================
+
+// Kesit ölçüleri (dünya birimi). Kesme çizgisi yatay, tapon onun altında döner.
+const SHEAR = 1.6;
+const PLUG_TOP = 1.6;
+const PLUG_BOTTOM = -2.0;
+const KEY_FLOOR = -1.08;
+const TIP_REST = -0.55;
+const DRIVER_LEN = 1.4;
+const SHELL_TOP = 3.45;
+const SPACING = 2.2;
+const SPRING_BASE = 1.5;
+const PICK_MAX_Y = SHEAR - 0.18;
+
+// Katman derinlikleri: kesitin ön yüzü.
+const Z_BACK = -1.05, Z_PLUG = -0.55, Z_BODY = 0.3, Z_FACE = 0.7;
+const Z_PIN = 0.9, Z_PICK = 1.45, Z_COVER = 1.65;
+
+const STD = 0, SERR = 1, SPOOL = 2, MUSH = 3, WAFER = 4;
+
+const LOCKS = [
+  { name: 'ALIŞTIRMA', sub: '3 pin · standart', count: 3, kinds: [STD, STD, STD], tol: 0.15, hint: true },
+  { name: 'ÇELİK KAPI', sub: '5 pin · standart', count: 5, kinds: [STD, STD, STD, STD, STD], tol: 0.12 },
+  { name: 'ALTILI', sub: '6 pin · dar tolerans', count: 6, kinds: [STD, STD, STD, STD, STD, STD], tol: 0.11 },
+  { name: 'SPOOLLU', sub: '5 pin · 2 spool', count: 5, kinds: [STD, SPOOL, STD, SPOOL, STD], tol: 0.11 },
+  { name: 'SERRATLI', sub: '5 pin · serrat + spool', count: 5, kinds: [STD, SERR, STD, SERR, SPOOL], tol: 0.1 },
+  { name: 'YÜKSEK GÜVENLİK', sub: '6 pin · mantar + spool', count: 6, kinds: [STD, MUSH, SPOOL, SERR, STD, SPOOL], tol: 0.09 },
+  { name: 'ARABA KAPISI', sub: '6 wafer · dar kanal', count: 6, kinds: [WAFER, WAFER, WAFER, WAFER, WAFER, WAFER], tol: 0.1, wafer: true },
+];
+
+// ---------------------------------------------------------------------------
+// Durum
+// ---------------------------------------------------------------------------
+let lock = null, root = null, levelIndex = 0, opened = 0, elapsed = 0, openDone = false, runComplete = false;
+let hintOn = true, tension = 0.62, tensionTarget = 0.62, statusWas = '';
+const pickTool = { x: -4.4, y: KEY_FLOOR + 0.46, tx: -4.4, ty: KEY_FLOOR + 0.46, mouse: false };
+const MAT = {}, TEX = {}, _ray = new THREE.Raycaster();
+const _pickPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -Z_PICK);
+const _hit = new THREE.Vector3();
+let sparkPoints = null, sparkVel = null, sparkLife = 0;
+
+const mix = (a, b, t) => new THREE.Color(PALETTE[a]).lerp(new THREE.Color(PALETTE[b]), t);
+const darken = (key, amount) => new THREE.Color(PALETTE[key]).lerp(new THREE.Color('#000000'), amount);
+const steel = amount => new THREE.Color(PALETTE.muted).lerp(new THREE.Color('#ffffff'), amount);
+const tone = amount => new THREE.Color(PALETTE.muted).lerp(new THREE.Color(PALETTE.foreground), amount);
+const damp = (a, b, l, dt) => THREE.MathUtils.damp(a, b, l, dt);
+
+// ---------------------------------------------------------------------------
+// Dokular
+// ---------------------------------------------------------------------------
+function brushTexture(repeat) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#808080';
+  g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 4200; i++) {
+    const y = random() * 512, x = random() * 512, len = 24 + random() * 260, v = (100 + random() * 70) | 0;
+    g.strokeStyle = `rgba(${v},${v},${v},0.45)`;
+    g.lineWidth = random() < 0.85 ? 1 : 2;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + len, y);
+    g.stroke();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(repeat, repeat);
+  texture.anisotropy = 4;
+  return texture;
+}
+
+function vignetteTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, 256, 256);
+  const gradient = g.createRadialGradient(128, 118, 8, 128, 128, 170);
+  gradient.addColorStop(0, 'rgba(255,255,255,0.9)');
+  gradient.addColorStop(0.5, 'rgba(255,255,255,0.3)');
+  gradient.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gradient;
+  g.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(canvas);
+}
+
+function haloTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 128;
+  const g = canvas.getContext('2d');
+  const gradient = g.createRadialGradient(32, 64, 2, 32, 64, 62);
+  gradient.addColorStop(0, '#ffffff');
+  gradient.addColorStop(0.4, '#8a8a8a');
+  gradient.addColorStop(1, '#000000');
+  g.fillStyle = gradient;
+  g.fillRect(0, 0, 64, 128);
+  return new THREE.CanvasTexture(canvas);
+}
+
+function dashTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 8;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, 64, 8);
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, 32, 8);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.repeat.set(20, 1);
+  return texture;
+}
+
+const metal = (color, metalness, roughness, extra = {}) =>
+  new THREE.MeshStandardMaterial({ color, metalness, roughness, ...extra });
+
+function makeMaterials() {
+  TEX.brush = brushTexture(2.4);
+  TEX.halo = haloTexture();
+  MAT.housing = metal(tone(0.34), 0.12, 0.6, { bumpMap: TEX.brush, bumpScale: 0.02 });
+  MAT.cover = metal(tone(0.46), 0.18, 0.5, { bumpMap: TEX.brush, bumpScale: 0.02 });
+  MAT.plug = metal(mix('accent', 'muted', 0.42), 0.2, 0.44, { bumpMap: TEX.brush, bumpScale: 0.015 });
+  MAT.back = metal(darken('background', 0.55), 0.1, 0.9);
+  MAT.bore = new THREE.MeshBasicMaterial({ color: darken('background', 0.66) });
+  MAT.keyPin = metal(new THREE.Color(PALETTE.yellow).lerp(new THREE.Color(PALETTE.muted), 0.25), 0.2, 0.34);
+  MAT.driver = metal(tone(0.55), 0.28, 0.32);
+  MAT.spool = metal(new THREE.Color(PALETTE.magenta).lerp(new THREE.Color(PALETTE.muted), 0.3), 0.24, 0.34);
+  MAT.serr = metal(new THREE.Color(PALETTE.orange).lerp(new THREE.Color(PALETTE.muted), 0.28), 0.24, 0.34);
+  MAT.mush = metal(new THREE.Color(PALETTE.cyan).lerp(new THREE.Color(PALETTE.muted), 0.3), 0.24, 0.34);
+  MAT.wafer = metal(steel(0.36), 0.3, 0.32);
+  MAT.spring = metal(steel(0.24), 0.3, 0.44);
+  MAT.pick = metal(steel(0.52), 0.5, 0.18, { emissive: PALETTE.accent, emissiveIntensity: 0.05 });
+  MAT.wrench = metal(new THREE.Color(PALETTE.green).lerp(new THREE.Color(PALETTE.muted), 0.35), 0.2, 0.42);
+  MAT.rivet = metal(steel(0.34), 0.45, 0.3);
+  MAT.shear = new THREE.MeshBasicMaterial({
+    color: PALETTE.accent, transparent: true, opacity: 0.55, alphaMap: dashTexture(), depthWrite: false,
+  });
+  MAT.vignette = new THREE.MeshBasicMaterial({
+    color: mix('background', 'foreground', 0.07), transparent: true, alphaMap: vignetteTexture(), depthWrite: false,
+  });
+  MAT.spark = new THREE.PointsMaterial({
+    color: PALETTE.yellow, size: 0.14, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  MAT.glowSet = new THREE.MeshBasicMaterial({ color: PALETTE.green, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  MAT.glowBind = new THREE.MeshBasicMaterial({ color: PALETTE.yellow, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  MAT.glowBad = new THREE.MeshBasicMaterial({ color: PALETTE.red, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+}
+
+// ---------------------------------------------------------------------------
+// Şekiller
+// ---------------------------------------------------------------------------
+function rounded(w, h, r, cx = 0, cy = 0) {
+  const s = new THREE.Shape();
+  const x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - h / 2, y1 = cy + h / 2;
+  const rr = Math.max(0.001, Math.min(r, w / 2 - 0.001, h / 2 - 0.001));
+  s.moveTo(x0 + rr, y0);
+  s.lineTo(x1 - rr, y0);
+  s.quadraticCurveTo(x1, y0, x1, y0 + rr);
+  s.lineTo(x1, y1 - rr);
+  s.quadraticCurveTo(x1, y1, x1 - rr, y1);
+  s.lineTo(x0 + rr, y1);
+  s.quadraticCurveTo(x0, y1, x0, y1 - rr);
+  s.lineTo(x0, y0 + rr);
+  s.quadraticCurveTo(x0, y0, x0 + rr, y0);
+  return s;
+}
+
+// Yuvarlak uçlu dikey yuva, saat yönünde (delik olarak kullanılır).
+function slot(cx, y0, y1, r) {
+  const s = new THREE.Shape();
+  s.moveTo(cx - r, y1);
+  s.lineTo(cx - r, y0);
+  s.absarc(cx, y0, r, Math.PI, 0, true);
+  s.lineTo(cx + r, y1);
+  s.absarc(cx, y1, r, 0, Math.PI, false);
+  s.closePath();
+  return s;
+}
+
+function asHole(shape) {
+  const points = shape.getPoints(28);
+  if (!THREE.ShapeUtils.isClockWise(points)) points.reverse();
+  const path = new THREE.Path();
+  path.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i++) path.lineTo(points[i].x, points[i].y);
+  return path;
+}
+
+function plate(shape, depth, material, z, bevel = 0.03) {
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 20,
+  });
+  geometry.translate(0, 0, z);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function pinGeometry(kind, len) {
+  const r = 0.42, half = len / 2;
+  const points = [];
+  const push = (x, y) => points.push(new THREE.Vector2(x, y - half));
+  if (kind === SPOOL) {
+    const flange = len * 0.26;
+    push(0.001, 0); push(r, 0); push(r, flange);
+    push(0.24, flange + len * 0.06);
+    push(0.24, len - flange);
+    push(r, len - flange * 0.5);
+    push(r, len); push(0.001, len);
+  } else if (kind === MUSH) {
+    const flange = len * 0.3;
+    push(0.001, 0); push(r, 0); push(r, flange);
+    push(0.3, flange + len * 0.05);
+    push(0.3, len - len * 0.12);
+    push(r * 0.88, len); push(0.001, len);
+  } else if (kind === SERR) {
+    push(0.001, 0); push(r, 0);
+    for (let i = 0; i < 3; i++) {
+      const y = len * (0.2 + i * 0.2);
+      push(r, y); push(0.3, y + len * 0.04); push(r, y + len * 0.09);
+    }
+    push(r, len); push(0.001, len);
+  } else {
+    push(0.001, 0); push(r, 0); push(r, len * 0.93); push(r * 0.88, len); push(0.001, len);
+  }
+  return new THREE.LatheGeometry(points, 26);
+}
+
+function pickShape() {
+  const s = new THREE.Shape();
+  s.moveTo(-30, -0.36);
+  s.lineTo(0.46, -0.36);
+  s.lineTo(0.42, -0.02);
+  s.lineTo(-0.26, -0.02);
+  s.lineTo(-0.58, -0.18);
+  s.lineTo(-30, -0.22);
+  s.closePath();
+  return s;
+}
+
+class HelixCurve extends THREE.Curve {
+  constructor(turns, height) { super(); this.turns = turns; this.height = height; }
+  getPoint(t, target = new THREE.Vector3()) {
+    const a = t * this.turns * Math.PI * 2;
+    return target.set(Math.cos(a) * 0.2, t * this.height, Math.sin(a) * 0.2);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// build(): kamera, ışık, paylaşılan nesneler
+// ---------------------------------------------------------------------------
+function build() {
+  camera.fov = 14;
+  camera.updateProjectionMatrix();
+  scene.fog = null;
+
+  sun.position.set(6, 9, 20);
+  sun.intensity = PALETTE.mode === 'light' ? 0.95 : 1.45;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 55 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.radius = 3;
+
+  makeMaterials();
+
+  root = new THREE.Group();
+  scene.add(root);
+
+  const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(80, 50), MAT.vignette);
+  backdrop.position.z = -3.4;
+  scene.add(backdrop);
+
+  const count = 90;
+  const positions = new Float32Array(count * 3);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  sparkVel = new Float32Array(count * 3);
+  sparkPoints = new THREE.Points(geometry, MAT.spark);
+  sparkPoints.frustumCulled = false;
+  sparkPoints.visible = false;
+  scene.add(sparkPoints);
+
+  renderer.domElement.addEventListener('pointermove', () => { pickTool.mouse = true; });
+  addEventListener('wheel', event => {
+    if (state !== 'playing') return;
+    tensionTarget = THREE.MathUtils.clamp(tensionTarget - Math.sign(event.deltaY) * 0.06, 0, 1);
+    event.preventDefault();
+  }, { passive: false });
+
+  lockButtons();
+}
+
+// ---------------------------------------------------------------------------
+// Kilit kurulumu
+// ---------------------------------------------------------------------------
+function clearLock() {
+  if (!root) return;
+  for (const child of [...root.children]) {
+    root.remove(child);
+    child.traverse(object => {
+      if (object.geometry && !object.geometry.userData.keep) object.geometry.dispose();
+    });
+  }
+}
+
+function binder() {
+  if (!lock) return null;
+  for (const index of lock.order) if (!lock.pins[index].set) return lock.pins[index];
+  return null;
+}
+
+function buildLock(index) {
+  clearLock();
+  const level = LOCKS[index];
+  const n = level.count;
+  const plugW = n * SPACING + 2.4;
+  const halfW = plugW / 2;
+  const housingHalf = halfW + 0.95;
+  const bodyTop = SHELL_TOP + 0.8;
+  const bodyBottom = PLUG_BOTTOM - 0.5;
+
+  lock = {
+    level, index, n, plugW, halfW,
+    keyway: { left: -halfW + 0.55, right: halfW - 0.55 },
+    pins: [], angle: 0, spoolBack: 0, jam: false, opened: false, openT: 0, t: 0,
+    order: [...Array(n).keys()],
+  };
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [lock.order[i], lock.order[j]] = [lock.order[j], lock.order[i]];
+  }
+
+  const group = new THREE.Group();
+  root.add(group);
+  lock.group = group;
+
+  const xs = [];
+  for (let i = 0; i < n; i++) xs.push((i - (n - 1) / 2) * SPACING);
+
+  // Arka plaka.
+  const back = plate(rounded(plugW + 2.8, bodyTop - bodyBottom + 0.9, 0.7), 0.24, MAT.back, Z_BACK);
+  back.castShadow = false;
+  group.add(back);
+
+  // Tapon: anahtar kanalı oyulmuş plaka.
+  const plugShape = rounded(plugW, PLUG_TOP - PLUG_BOTTOM, 0.32, 0, (PLUG_TOP + PLUG_BOTTOM) / 2);
+  plugShape.holes.push(asHole(rounded(plugW - 1.1, 0.95, 0.4, 0, -0.62)));
+  for (const x of xs) plugShape.holes.push(asHole(slot(x, 0.4, PLUG_TOP - 0.08, 0.44)));
+  const plugGroup = new THREE.Group();
+  plugGroup.add(plate(plugShape, 0.42, MAT.plug, Z_PLUG));
+  group.add(plugGroup);
+  lock.plugGroup = plugGroup;
+
+  // Gövde: tapon penceresi.
+  const bodyShape = rounded(housingHalf * 2, bodyTop - bodyBottom, 0.6, 0, (bodyTop + bodyBottom) / 2);
+  bodyShape.holes.push(asHole(rounded(plugW, PLUG_TOP - PLUG_BOTTOM - 0.02, 0.3, 0, (PLUG_TOP + PLUG_BOTTOM) / 2)));
+  const body = plate(bodyShape, 0.34, MAT.housing, Z_BODY);
+  group.add(body);
+
+  // Pin yuvaları: gövdenin ön yüzünde koyu şeritler.
+  for (const x of xs) {
+    const bore = new THREE.Mesh(new THREE.ShapeGeometry(slot(0, 0, SHELL_TOP - SHEAR + 0.16, 0.45)), MAT.bore);
+    bore.position.set(x, SHEAR, Z_FACE);
+    group.add(bore);
+  }
+
+  // Kesme çizgisi.
+  const shear = new THREE.Mesh(new THREE.PlaneGeometry(plugW - 0.1, 0.1), MAT.shear);
+  shear.position.set(0, SHEAR, Z_FACE + 0.02);
+  group.add(shear);
+
+  // Ön kapak rayları: maymuncuğun gövdeyi kesen kısmını örter.
+  for (const side of [-1, 1]) {
+    const cover = plate(rounded(0.86, bodyTop - bodyBottom - 0.42, 0.28), 0.26, MAT.cover, Z_COVER);
+    cover.castShadow = false;
+    cover.position.x = side * (halfW + 0.47);
+    group.add(cover);
+    for (const y of [bodyBottom + 1.0, bodyTop - 1.0]) {
+      const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.14, 12), MAT.rivet);
+      rivet.rotation.x = Math.PI / 2;
+      rivet.position.set(side * (halfW + 0.47), y, Z_COVER + 0.28);
+      group.add(rivet);
+    }
+  }
+
+  // Pinler.
+  const springGeometry = new THREE.TubeGeometry(new HelixCurve(8, SPRING_BASE), 96, 0.028, 5, false);
+  springGeometry.userData.keep = true;
+  const ringGeometry = new THREE.RingGeometry(0.44, 0.66, 28);
+  ringGeometry.userData.keep = true;
+
+  for (let i = 0; i < n; i++) {
+    const kind = level.kinds[i];
+    const x = xs[i];
+    const keyLen = 0.8 + random() * 0.5;
+    const setLift = SHEAR - TIP_REST - keyLen;
+    const pin = {
+      x, kind, keyLen, setLift, lift: 0,
+      set: false, overset: false, falseSet: false, notch: 0,
+      waistLift: setLift - (kind === MUSH ? DRIVER_LEN * 0.3 : DRIVER_LEN * 0.26),
+      ringT: 0, notches: [],
+    };
+    if (kind === SERR) for (const f of [0.38, 0.58, 0.78]) pin.notches.push(setLift * f);
+
+    let key, notch = null;
+    if (kind === WAFER) {
+      key = new THREE.Mesh(new THREE.BoxGeometry(0.78, keyLen, 0.22), MAT.wafer);
+      notch = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.13, 0.24), MAT.bore);
+      notch.position.set(x, 0, Z_PIN);
+      group.add(notch);
+    } else {
+      key = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, keyLen, 26, 1), MAT.keyPin);
+    }
+    key.castShadow = true;
+    key.position.set(x, 0, Z_PIN);
+    group.add(key);
+
+    let driver = null;
+    if (kind !== WAFER) {
+      const material = kind === SPOOL ? MAT.spool : kind === MUSH ? MAT.mush : kind === SERR ? MAT.serr : MAT.driver;
+      driver = new THREE.Mesh(pinGeometry(kind, DRIVER_LEN), material);
+      driver.castShadow = true;
+      driver.position.set(x, 0, Z_PIN);
+      group.add(driver);
+    }
+
+    const spring = new THREE.Mesh(springGeometry, MAT.spring);
+    spring.position.set(x, 0, Z_PIN);
+    group.add(spring);
+
+    const ring = new THREE.Mesh(ringGeometry, MAT.glowSet.clone());
+    ring.position.set(x, 0, Z_PIN + 0.5);
+    ring.visible = false;
+    group.add(ring);
+
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 4.9), MAT.glowBind.clone());
+    glow.material.alphaMap = TEX.halo;
+    glow.material.needsUpdate = true;
+    glow.position.set(x, 1.0, Z_FACE + 0.06);
+    group.add(glow);
+
+    const tick = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.05), new THREE.MeshBasicMaterial({
+      color: PALETTE.yellow, transparent: true, opacity: 0.55, depthWrite: false,
+    }));
+    tick.position.set(x, setLift + TIP_REST, Z_FACE + 0.08);
+    tick.visible = false;
+    group.add(tick);
+
+    pin.meshes = { key, driver, spring, ring, glow, tick, notch };
+    lock.pins.push(pin);
+  }
+
+  // Maymuncuk: uç noktası grup orijininde.
+  const pickGeometry = new THREE.ExtrudeGeometry(pickShape(), {
+    depth: 0.12, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 1, curveSegments: 2,
+  });
+  const pickMesh = new THREE.Mesh(pickGeometry, MAT.pick);
+  pickMesh.castShadow = true;
+  pickMesh.position.z = Z_PICK;
+  const pickGroup = new THREE.Group();
+  pickGroup.add(pickMesh);
+  group.add(pickGroup);
+  lock.pickGroup = pickGroup;
+
+  // Tansiyon anahtarı: kanalın sol ucunda, taponla birlikte döner.
+  const wrench = new THREE.Group();
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.56, 0.16), MAT.wrench);
+  blade.position.set(lock.keyway.left + 0.3, -0.8, 0);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.2, 0.16), MAT.wrench);
+  arm.position.set(lock.keyway.left - 0.5, -1.1, 0);
+  arm.rotation.z = 0.5;
+  wrench.add(blade, arm);
+  wrench.position.set(0, 0, 1.18);
+  wrench.traverse(object => { object.castShadow = true; });
+  group.add(wrench);
+  lock.wrench = wrench;
+
+  pickTool.x = lock.keyway.left + 0.9;
+  pickTool.y = KEY_FLOOR + 0.46;
+  pickTool.tx = pickTool.x;
+  pickTool.ty = pickTool.y;
+  pickTool.mouse = false;
+  tension = 0.62;
+  tensionTarget = 0.62;
+  elapsed = 0;
+  openDone = false;
+  statusWas = '';
+  hintOn = level.hint === true;
+
+  layoutAll();
+  $('lock-name').textContent = level.name;
+  $('lock-sub').textContent = level.sub;
+  $('ten-tick').style.display = level.kinds.some(kind => kind === SPOOL || kind === MUSH) ? 'block' : 'none';
+  resized();
+}
+
+// ---------------------------------------------------------------------------
+// Görsel yerleşim
+// ---------------------------------------------------------------------------
+function layoutPin(pin) {
+  const bottom = TIP_REST + pin.lift;
+  const top = bottom + pin.keyLen;
+  const { key, driver, spring, glow, ring, notch } = pin.meshes;
+
+  key.position.y = bottom + pin.keyLen / 2;
+  if (notch) notch.position.y = bottom + pin.keyLen * 0.62;
+  if (driver) driver.position.y = top + DRIVER_LEN / 2;
+
+  const springBottom = driver ? top + DRIVER_LEN : top;
+  const springLen = Math.max(0.18, SHELL_TOP - springBottom);
+  spring.scale.y = springLen / SPRING_BASE;
+  spring.position.y = springBottom;
+
+  ring.position.y = top - 0.02;
+  glow.visible = pin.set || pin.overset || pin.falseSet || pin === binder();
+  glow.position.y = pin.set || pin.overset ? 0.95 : 1.12;
+}
+
+function layoutAll() {
+  for (const pin of lock.pins) layoutPin(pin);
+}
+
+// ---------------------------------------------------------------------------
+// Girdi
+// ---------------------------------------------------------------------------
+function readPick(dt) {
+  const dx = (isHeld('right') ? 1 : 0) - (isHeld('left') ? 1 : 0);
+  const dy = (isHeld('up') ? 1 : 0) - (isHeld('down') ? 1 : 0);
+  if (dx || dy) pickTool.mouse = false;
+
+  if (pickTool.mouse) {
+    _ray.setFromCamera(pointer, camera);
+    if (_ray.ray.intersectPlane(_pickPlane, _hit)) {
+      pickTool.tx = _hit.x;
+      pickTool.ty = _hit.y;
+    }
+    pickTool.x = damp(pickTool.x, pickTool.tx, 26, dt);
+    pickTool.y = damp(pickTool.y, pickTool.ty, 26, dt);
+  } else {
+    pickTool.x += dx * 5.6 * dt;
+    pickTool.y += dy * 2.1 * dt;
+  }
+
+  pickTool.x = THREE.MathUtils.clamp(pickTool.x, lock.keyway.left + 0.42, lock.keyway.right - 0.2);
+  pickTool.y = THREE.MathUtils.clamp(pickTool.y, KEY_FLOOR + 0.46, PICK_MAX_Y);
+}
+
+// ---------------------------------------------------------------------------
+// Mekanik
+// ---------------------------------------------------------------------------
+function liftCap(pin) {
+  if ((pin.kind === SPOOL || pin.kind === MUSH) && pin.falseSet && tension > 0.45) return pin.waistLift + 0.02;
+  return 3;
+}
+
+function setPin(pin) {
+  pin.set = true;
+  pin.lift = pin.setLift;
+  pin.ringT = 1;
+  if (pin.falseSet) {
+    pin.falseSet = false;
+    lock.spoolBack = Math.max(0, lock.spoolBack - 0.95);
+  }
+  shake = Math.max(shake, 0.16);
+  noise(0.035, 0.18, 4800);
+  sound(1150 + lock.pins.filter(p => p.set).length * 80, 0.05, 'triangle', 2000, 0.09);
+}
+
+function falseSet(pin) {
+  pin.falseSet = true;
+  pin.lift = Math.min(pin.lift, pin.waistLift);
+  pin.ringT = 0.7;
+  lock.spoolBack += 0.95;
+  noise(0.13, 0.2, 1100);
+  sound(430, 0.11, 'sawtooth', 250, 0.07);
+}
+
+function overset(pin) {
+  pin.overset = true;
+  lock.jam = true;
+  pin.ringT = 1;
+  shake = Math.max(shake, 0.45);
+  noise(0.24, 0.3, 800);
+  sound(190, 0.24, 'square', 80, 0.12);
+}
+
+function dropPins(silent) {
+  for (const pin of lock.pins) {
+    pin.lift = 0;
+    pin.set = false;
+    pin.overset = false;
+    pin.falseSet = false;
+    pin.notch = 0;
+  }
+  lock.spoolBack = 0;
+  lock.jam = false;
+  if (!silent) noise(0.12, 0.14, 2400);
+}
+
+function openLock() {
+  lock.opened = true;
+  lock.openT = 0;
+  opened++;
+  score = opened;
+  shake = Math.max(shake, 0.3);
+  burst();
+  sound(300, 0.2, 'square', 150, 0.13);
+  noise(0.55, 0.22, 900);
+}
+
+function burst() {
+  const positions = sparkPoints.geometry.attributes.position.array;
+  for (let i = 0; i < 90; i++) {
+    positions[i * 3] = (random() - 0.5) * lock.plugW * 0.75;
+    positions[i * 3 + 1] = SHEAR + (random() - 0.5) * 0.3;
+    positions[i * 3 + 2] = 1.7;
+    sparkVel[i * 3] = (random() - 0.5) * 8;
+    sparkVel[i * 3 + 1] = random() * 5 + 0.5;
+    sparkVel[i * 3 + 2] = (random() - 0.5) * 2;
+  }
+  sparkPoints.geometry.attributes.position.needsUpdate = true;
+  sparkPoints.visible = true;
+  sparkLife = 1;
+}
+
+function finishOpen() {
+  if (openDone) return;
+  openDone = true;
+  const last = opened >= LOCKS.length;
+  if (last) runComplete = true;
+  levelIndex = (lock.index + 1) % LOCKS.length;
+  endRound(true, {
+    title: last ? 'HEPSİ AÇILDI' : 'AÇILDI',
+    detail: `${lock.level.name} · ${elapsed.toFixed(1)} sn · ${opened}/${LOCKS.length} kilit`,
+  });
+}
+
+function stepMechanics(dt) {
+  lock.t += dt;
+  tension = damp(tension, tensionTarget, 12, dt);
+  if (tensionTarget < 0.04 && tension < 0.1) dropPins();
+  if (wasPressed('tensionDown')) tensionTarget = Math.max(0, tensionTarget - 0.35);
+  if (wasPressed('tensionUp')) tensionTarget = Math.min(1, tensionTarget + 0.35);
+  if (isHeld('tensionDown')) tensionTarget = Math.max(0, tensionTarget - 0.55 * dt);
+  if (isHeld('tensionUp')) tensionTarget = Math.min(1, tensionTarget + 0.55 * dt);
+  if (wasPressed('resetLock')) { dropPins(); tensionTarget = 0.62; }
+
+  readPick(dt);
+
+  if (lock.opened) {
+    lock.openT += dt;
+    if (lock.openT > 1.3) finishOpen();
+    return;
+  }
+
+  const bound = binder();
+  const want = Math.max(0, pickTool.y - TIP_REST);
+
+  for (const pin of lock.pins) {
+    if (pin.set) continue;
+    const contact = Math.abs(pin.x - pickTool.x) < 0.34;
+
+    if (contact && want > pin.lift) pin.lift = Math.min(want, liftCap(pin));
+    else if (pin !== bound && !pin.falseSet) pin.lift = Math.max(0, pin.lift - 9 * dt);
+    else pin.lift = Math.max(0, pin.lift - 0.4 * dt);
+
+    while (pin.notch < pin.notches.length && pin.lift >= pin.notches[pin.notch]) {
+      pin.notch++;
+      pin.ringT = 0.45;
+      noise(0.03, 0.1, 3800);
+      sound(780 + pin.notch * 110, 0.03, 'square', 900, 0.045);
+    }
+
+    if ((pin.kind === SPOOL || pin.kind === MUSH) && !pin.falseSet && pin.lift >= pin.waistLift) {
+      falseSet(pin);
+    }
+
+    if (pin.lift > pin.setLift + 0.06 && tension > 0.12) overset(pin);
+    else if (bound === pin && Math.abs(pin.lift - pin.setLift) <= lock.level.tol && tension > 0.12) setPin(pin);
+  }
+
+  const setCount = lock.pins.filter(pin => pin.set).length;
+  let target = tension > 0.08 ? 0.4 + setCount * 0.62 : 0;
+  target -= lock.spoolBack;
+  lock.angle = damp(lock.angle, Math.max(0, target), 9, dt);
+
+  if (setCount === lock.n) openLock();
+}
+
+// ---------------------------------------------------------------------------
+// update / draw
+// ---------------------------------------------------------------------------
+function update(dt) {
+  if (!lock) return;
+  if (!lock.opened) elapsed += dt;
+  stepMechanics(dt);
+}
+
+function draw(dt) {
+  if (!lock) return;
+  layoutAll();
+
+  lock.pickGroup.position.set(pickTool.x, pickTool.y, 0);
+  lock.pickGroup.scale.setScalar(1.18);
+  lock.pickGroup.rotation.z = THREE.MathUtils.degToRad(Math.min(lock.angle, 2.4)) * 0.5;
+
+  const plugAngle = Math.min(lock.angle, 2.5);
+  lock.plugGroup.rotation.z = THREE.MathUtils.degToRad(plugAngle);
+  lock.wrench.rotation.z = THREE.MathUtils.degToRad(lock.angle);
+
+  const bound = binder();
+  for (const pin of lock.pins) {
+    pin.ringT = Math.max(0, pin.ringT - dt * 2.2);
+    const ring = pin.meshes.ring;
+    if (pin.ringT > 0.01) {
+      ring.visible = true;
+      ring.scale.setScalar(1 + (1 - pin.ringT) * 1.8);
+      ring.material.opacity = pin.ringT * 0.55;
+    } else {
+      ring.visible = false;
+    }
+
+    const tick = pin.meshes.tick;
+    tick.visible = hintOn && pin === bound && !pin.set;
+
+    const glow = pin.meshes.glow;
+    const state = pin.overset ? MAT.glowBad : pin.set ? MAT.glowSet : pin.falseSet ? MAT.glowBad : (hintOn && pin === bound) ? MAT.glowBind : null;
+    if (!state) {
+      glow.material.opacity = 0;
+      continue;
+    }
+    glow.material.color.copy(state.color);
+    glow.material.opacity = pin.set ? 0.13 : pin.falseSet ? 0.2 : pin.overset ? 0.3 : 0.09 + Math.sin(lock.t * 5) * 0.04;
+  }
+
+  if (sparkLife > 0) {
+    sparkLife = Math.max(0, sparkLife - dt * 0.85);
+    const positions = sparkPoints.geometry.attributes.position.array;
+    for (let i = 0; i < 90; i++) {
+      sparkVel[i * 3 + 1] -= 9.5 * dt;
+      positions[i * 3] += sparkVel[i * 3] * dt;
+      positions[i * 3 + 1] += sparkVel[i * 3 + 1] * dt;
+      positions[i * 3 + 2] += sparkVel[i * 3 + 2] * dt;
+    }
+    sparkPoints.geometry.attributes.position.needsUpdate = true;
+    MAT.spark.opacity = sparkLife;
+    sparkPoints.visible = sparkLife > 0.01;
+  }
+
+  document.body.classList.toggle('playing', state === 'playing');
+  $('clock').textContent = elapsed.toFixed(1);
+  $('ten-fill').style.width = `${Math.round(tension * 100)}%`;
+  $('ten-fill').classList.toggle('bad', lock.jam);
+  const message = statusText();
+  if (message !== statusWas) {
+    statusWas = message;
+    $('status').textContent = message;
+    $('status').classList.toggle('bad', lock.jam || lock.pins.some(pin => pin.falseSet));
+  }
+}
+
+function statusText() {
+  if (lock.opened) return 'AÇILDI';
+  if (lock.jam) return 'AŞIRI KALDIRMA · R ile bırak';
+  if (lock.pins.some(pin => pin.falseSet)) return tension > 0.45 ? 'SAHTE SET · tansiyonu [ ile gevşet' : 'ŞİMDİ İT · tansiyon gevşek';
+  if (!hintOn) return 'sıkışan pini bul · maymuncuğu pinin altına sok';
+  const bound = binder();
+  return bound ? `SIKIŞAN PİN ${lock.pins.indexOf(bound) + 1}` : 'tüm pinler set';
+}
+
+// ---------------------------------------------------------------------------
+// reset / resize / ekran girdisi
+// ---------------------------------------------------------------------------
+function reset() {
+  if (runComplete) { runComplete = false; opened = 0; score = 0; }
+  if (levelIndex >= LOCKS.length) levelIndex = 0;
+  buildLock(levelIndex);
+}
+
+function resized() {
+  const halfW = (lock ? lock.plugW : 15) / 2 + 1.7;
+  const halfH = 3.75;
+  const target = new THREE.Vector3(0, 0.35, 0);
+  const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) =>
+    new THREE.Vector3(target.x + x * halfW, target.y + y * halfH, 0));
+  const tilt = 0.1;
+  const place = distance => {
+    camera.position.set(target.x, target.y + Math.sin(tilt) * distance, target.z + Math.cos(tilt) * distance);
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+  };
+  const fits = () => corners.every(corner => {
+    const p = corner.clone().project(camera);
+    return Math.abs(p.x) <= 0.92 && Math.abs(p.y) <= 0.88;
+  });
+  let near = 2, far = 200;
+  for (let i = 0; i < 36; i++) {
+    const distance = (near + far) / 2;
+    place(distance);
+    if (fits()) far = distance; else near = distance;
+  }
+  place(far);
+  camera.updateProjectionMatrix();
+}
+
+function screenInput(code) {
+  if (code === 'KeyH') { hintOn = !hintOn; return true; }
+  const digit = /^Digit([1-9])$/.exec(code);
+  if (digit) {
+    const index = Number(digit[1]) - 1;
+    if (index < LOCKS.length) {
+      levelIndex = index;
+      opened = 0;
+      score = 0;
+      runComplete = false;
+      startRound();
+    }
+    return true;
+  }
+  return false;
+}
+
+function lockButtons() {
+  const box = $('locks');
+  if (!box) return;
+  box.innerHTML = '';
+  LOCKS.forEach((level, index) => {
+    const button = document.createElement('button');
+    button.innerHTML = `<b>${index + 1}. ${level.name}</b><span>${level.sub}</span>`;
+    button.onclick = () => { levelIndex = index; opened = 0; score = 0; runComplete = false; startRound(); };
+    box.appendChild(button);
+  });
+}
+
+// =============================================================================
+// THE FRAME, PART TWO: screens, rounds and the loop. Keep it.
+// =============================================================================
+$('best').textContent = best === null ? '—' : formatScore(best);
+
+function show(next) {
+  state = next;
+  for (const id of ['title', 'paused', 'over', 'help']) $(id).classList.toggle('show', id === next || (id === 'over' && next === 'won'));
+}
+
+function startRound() {
+  reset();
+  _stepPressed.clear();               // the key that started the round is not its first move
+  _stepClicks.clear();
+  show('playing');
+  sound(440, 0.12, 'square', 880);
+}
+
+function endRound(won, { title, detail } = {}) {
+  if (state !== 'playing') return;
+  // A first round that scored nothing sets no best worth cheering.
+  const isBest = BEST_IS === 'lower' ? won && (best === null || score < best) : score > (best ?? 0);
+  if (isBest) { best = score; saved.set('best', best); $('best').textContent = formatScore(best); }
+  $('over-title').textContent = title ?? (won ? 'YOU WIN' : 'GAME OVER');
+  $('over-detail').textContent = detail ?? `Score ${formatScore(score)}`;
+  $('over-best').textContent = isBest ? 'Yeni rekor!' : '';
+  show(won ? 'won' : 'over');
+}
+
+for (const line of document.querySelectorAll('.leave')) line.hidden = history.length <= 1;
+
+// The loop: keys → fixed-step simulation → draw → render. Game rules never run in draw.
+const STEP = 1 / 120, _clock = new THREE.Clock();
+let _accumulator = 0;
+
+function frame() {
+  const dt = Math.min(_clock.getDelta(), 0.1);       // a hidden window must not leap ahead
+
+  if (wasPressed('mute')) { _muted = !_muted; saved.set('muted', _muted); }
+  if (state === 'help') {
+    if (_pressed.size) show(_helpFrom);
+  } else if (wasPressed('help') && state !== 'playing') {
+    _helpFrom = state;
+    show('help');
+  } else if ((state === 'title' || state === 'over' || state === 'won') && wasPressed('pause') && history.length > 1) {
+    history.back();                                      // back to Game Vibes, which opened the game
+  } else if (state === 'title' || state === 'over' || state === 'won') {
+    const kept = typeof screenInput === 'function' && [..._pressed].some(code => screenInput(code));
+    if (!kept && (wasPressed('action') || wasClicked(0))) startRound();
+  } else if (state === 'paused') {
+    if (wasPressed('pause')) show('playing');
+    else if (wasPressed('leave') && history.length > 1) history.back();   // back to Game Vibes, mid-round
+  } else if (wasPressed('pause')) {
+    show('paused');
+  } else {
+    _accumulator += dt;
+    for (let steps = 0; _accumulator >= STEP && steps < 12 && state === 'playing'; steps++) {
+      _inStep = true;
+      update(STEP);
+      _inStep = false;
+      _stepPressed.clear();
+      _stepClicks.clear();
+      _accumulator -= STEP;
+    }
+  }
+  if (state !== 'playing') { _accumulator = 0; _stepPressed.clear(); _stepClicks.clear(); }
+  _pressed.clear();
+  _clicks.clear();
+
+  if (typeof draw === 'function') draw(dt, _accumulator / STEP);
+  $('score').textContent = formatScore(score);
+  shake = Math.max(0, shake - dt);
+  const shakeX = (Math.random() - 0.5) * shake, shakeY = (Math.random() - 0.5) * shake;
+  camera.position.x += shakeX;
+  camera.position.y += shakeY;
+  renderer.render(scene, camera);
+  camera.position.x -= shakeX;
+  camera.position.y -= shakeY;
+}
+
+build();
+if (typeof resized === 'function') resized();
+reset();
+renderer.setAnimationLoop(frame);
+</script>
+</body>
+</html>

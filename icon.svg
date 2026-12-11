@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>Kilit</title>
+  <desc>Bir asma kilit ve kanalına girmiş maymuncuk: pirinç gövde, çelik tel, koyu plaka.</desc>
+  <rect width="256" height="256" rx="56" fill="#141b24"/>
+  <path d="M98 122V98a30 30 0 0 1 60 0v24" fill="none" stroke="#d8a450" stroke-width="15" stroke-linecap="round"/>
+  <rect x="72" y="116" width="112" height="94" rx="18" fill="#d8a450"/>
+  <circle cx="128" cy="150" r="12" fill="#141b24"/>
+  <path d="M128 150l-11 42h22z" fill="#141b24"/>
+  <path d="M250 202l-74-30-38-16" fill="none" stroke="#cfd9e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="141" cy="158" r="4.5" fill="#cfd9e4"/>
+</svg>
