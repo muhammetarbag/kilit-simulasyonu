@@ -6,13 +6,17 @@
 <title>Kilit</title>
 <meta name="description" content="Çelik kapı ve araba kilidinin içini maymuncukla aç">
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--background); color: var(--foreground); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace; }
-  canvas { display: block; }
+  html, body { margin: 0; height: 100%; height: 100dvh; overflow: hidden; background: var(--background); color: var(--foreground); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace; }
+  canvas { display: block; touch-action: none; }
   #hud { position: fixed; inset: 0 0 auto 0; display: flex; justify-content: space-between; align-items: baseline; gap: 20px; padding: 18px 26px; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; pointer-events: none; }
   #hud b { font-weight: 600; }
   #clock { font-size: 22px; letter-spacing: 0.04em; color: var(--accent); }
   .dim { color: color-mix(in srgb, var(--foreground) 68%, var(--background)); }
   #tension { position: fixed; left: 26px; bottom: 24px; width: 210px; display: flex; flex-direction: column; gap: 8px; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: color-mix(in srgb, var(--foreground) 72%, var(--background)); pointer-events: none; }
+  body.playing #tension { pointer-events: auto; touch-action: none; }
+  #tension span { pointer-events: none; }
+  .ten-bar { touch-action: none; }
+  .ten-hit { position: absolute; inset: -16px 0; display: block; touch-action: none; }
   .ten-bar { position: relative; height: 7px; border-radius: 4px; background: color-mix(in srgb, var(--foreground) 13%, transparent); }
   #ten-fill { display: block; height: 100%; width: 62%; border-radius: 4px; background: var(--accent); }
   #ten-fill.bad { background: var(--red); }
@@ -20,9 +24,29 @@
   #status { position: fixed; left: 0; right: 0; bottom: 24px; text-align: center; font-size: 13px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: color-mix(in srgb, var(--foreground) 88%, var(--background)); pointer-events: none; }
   #status.bad { color: var(--red); }
   body:not(.playing) #status, body:not(.playing) #tension { display: none; }
+  #tools { position: fixed; right: 18px; bottom: 18px; display: none; gap: 8px; }
+  #tools button { pointer-events: auto; padding: 10px 14px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--foreground) 18%, transparent); background: color-mix(in srgb, var(--background) 70%, transparent); color: var(--foreground); font: inherit; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; }
+  #rotate { position: fixed; inset: 0; display: none; place-items: center; text-align: center; background: var(--background); z-index: 9; font-size: 15px; letter-spacing: 0.16em; text-transform: uppercase; }
+  .touch-only { display: none; }
+  @media (hover: none) {
+    body.playing #tools { display: flex; }
+    #status { bottom: 88px; font-size: 12px; }
+    #status, #tension { text-shadow: 0 1px 3px var(--background); }
+    .touch-only { display: block; }
+    .key-only { display: none; }
+    #rotate { display: none; }
+  }
+  @media (hover: none) and (orientation: portrait) { #rotate { display: grid; } }
+  @media (max-height: 470px) {
+    .screen h1 { font-size: 30px; margin-bottom: 6px; }
+    .screen > div { padding: 16px 20px; }
+    .screen p { font-size: 12px; margin: 5px 0; }
+    #locks { gap: 6px; margin: 10px 0 6px; }
+    #locks button { padding: 6px 9px; font-size: 11px; }
+  }
   .screen { position: fixed; inset: 0; display: none; place-items: center; text-align: center; pointer-events: none; background: color-mix(in srgb, var(--background) 58%, transparent); }
   .screen.show { display: grid; }
-  .screen > div { padding: 30px 38px; border-radius: 16px; background: color-mix(in srgb, var(--background) 92%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent); max-width: min(720px, 90vw); }
+  .screen > div { padding: 30px 38px; border-radius: 16px; background: color-mix(in srgb, var(--background) 92%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent); max-width: min(720px, 90vw); max-height: calc(100dvh - 24px); overflow: auto; }
   .screen h1 { margin: 0 0 12px; font-size: 50px; letter-spacing: 0.22em; color: var(--accent); font-weight: 600; }
   .screen p { margin: 9px 0; font-size: 14px; line-height: 1.55; }
   .key { color: var(--accent); }
@@ -47,16 +71,24 @@
 </div>
 
 <div id="tension">
-  <div class="ten-bar"><i id="ten-fill"></i><b id="ten-tick"></b></div>
-  <span>TANSİYON · [ ] veya tekerlek</span>
+  <div class="ten-bar"><i class="ten-hit"></i><i id="ten-fill"></i><b id="ten-tick"></b></div>
+  <span class="key-only">TANSİYON · [ ] veya tekerlek</span>
+  <span class="touch-only">TANSİYON · çubuğu sürükle</span>
+</div>
+<div id="tools">
+  <button data-act="reset">Sıfırla</button>
+  <button data-act="hint">İpucu</button>
+  <button data-act="pause">Duraklat</button>
 </div>
 <div id="status"></div>
+<div id="rotate"><div>Telefonu yatay çevir</div></div>
 
 <div id="title" class="screen show"><div>
   <h1>KİLİT</h1>
   <p>Kesitin içi: pinler, yaylar, kesme çizgisi. Maymuncuğu anahtar kanalına sok,<br>sıkışan pini bul, tam kesme çizgisinde bırak.</p>
   <div id="locks"></div>
-  <p><span class="key">Space</span> seçili kilidi aç · <span class="key">1–7</span> kilidi seç ve başla</p>
+  <p class="key-only"><span class="key">Space</span> seçili kilidi aç · <span class="key">1–7</span> kilidi seç ve başla</p>
+  <p class="touch-only">Bir kilit seç ve dokun · maymuncuğu parmakla sürükle</p>
   <p class="dim">? tüm kontroller</p>
 </div></div>
 
@@ -76,7 +108,8 @@
 
 <div id="help" class="screen"><div>
   <h1>KONTROLLER</h1>
-  <table>
+  <p class="touch-only">Dokunmatik: maymuncuğu parmakla sürükle, alttaki çubukla tansiyonu ayarla,<br>sağ alttaki düğmeler sıfırlama, ipucu ve duraklatma.</p>
+  <table class="key-only">
     <tr><td class="key">Fare</td><td>Maymuncuğu gezdir, pinin altına sok</td></tr>
     <tr><td class="key">← → / A D</td><td>Maymuncuk sağa sola</td></tr>
     <tr><td class="key">↑ ↓ / W S</td><td>Maymuncuk yukarı aşağı</td></tr>
@@ -587,7 +620,12 @@ function build() {
   sparkPoints.visible = false;
   scene.add(sparkPoints);
 
-  renderer.domElement.addEventListener('pointermove', () => { pickTool.mouse = true; });
+  const grab = event => {
+    pickTool.mouse = true;
+    if (event.pointerType === 'touch') pointer.y = Math.min(1, pointer.y + 0.16);   // parmak maymuncuğu kapatmasın
+  };
+  renderer.domElement.addEventListener('pointerdown', grab);
+  renderer.domElement.addEventListener('pointermove', grab);
   addEventListener('wheel', event => {
     if (state !== 'playing') return;
     tensionTarget = THREE.MathUtils.clamp(tensionTarget - Math.sign(event.deltaY) * 0.06, 0, 1);
@@ -595,6 +633,34 @@ function build() {
   }, { passive: false });
 
   lockButtons();
+
+  const bar = $('tension').querySelector('.ten-bar');
+  const hit = bar.querySelector('.ten-hit');
+  const tensionAt = event => {
+    const rect = bar.getBoundingClientRect();
+    return THREE.MathUtils.clamp((event.clientX - rect.left) / rect.width, 0, 1);
+  };
+  let dragging = false;
+  hit.addEventListener('pointerdown', event => {
+    dragging = true;
+    hit.setPointerCapture(event.pointerId);
+    tensionTarget = tensionAt(event);
+    event.preventDefault();
+  });
+  hit.addEventListener('pointermove', event => { if (dragging) tensionTarget = tensionAt(event); });
+  const release = () => { dragging = false; };
+  hit.addEventListener('pointerup', release);
+  hit.addEventListener('pointercancel', release);
+
+  for (const button of document.querySelectorAll('#tools button')) {
+    button.addEventListener('click', () => {
+      const act = button.dataset.act;
+      if (!lock) return;
+      if (act === 'reset') { dropPins(); tensionTarget = 0.62; }
+      else if (act === 'hint') { hintOn = !hintOn; hintPref = hintOn; }
+      else if (act === 'pause') show('paused');
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1072,7 +1138,7 @@ function draw(dt) {
 
 function statusText() {
   if (lock.opened) return 'AÇILDI';
-  if (lock.jam) return 'AŞIRI KALDIRMA · R ile bırak';
+  if (lock.jam) return 'AŞIRI KALDIRMA · R ya da SIFIRLA';
   if (lock.pins.some(pin => pin.falseSet)) return tension > 0.45 ? 'SAHTE SET · tansiyonu [ ile gevşet' : 'ŞİMDİ İT · tansiyon gevşek';
   if (!hintOn) return 'sıkışan pini bul · maymuncuğu pinin altına sok';
   const bound = binder();
@@ -1193,7 +1259,7 @@ function frame() {
     const kept = typeof screenInput === 'function' && [..._pressed].some(code => screenInput(code));
     if (!kept && (wasPressed('action') || wasClicked(0))) startRound();
   } else if (state === 'paused') {
-    if (wasPressed('pause')) show('playing');
+    if (wasPressed('pause') || wasClicked(0)) show('playing');
     else if (wasPressed('leave') && history.length > 1) history.back();   // back to Game Vibes, mid-round
   } else if (wasPressed('pause')) {
     show('paused');

@@ -2,9 +2,17 @@
 
 Çelik kapı ve araba kapısı kilitlerinin **kesitini** gösteren, maymuncukla pin set ederek açtığın bir tarayıcı oyunu. Tek sayfa: `index.html` ve yanındaki `three.min.js`; kurulum ve derleme yok.
 
+**Oyna:** https://muhammetarbag.github.io/kilit-simulasyonu/ — masaüstünde klavye ve fare, telefonda dokunmatik.
+
 ![Kilit kesiti: pinler, yaylar, kesme çizgisi ve maymuncuk](screenshot.png)
 
 Tapon, pin yuvaları, yaylar ve kesme çizgisi ayrı katmanlar hâlinde ekstrüde edilir. Maymuncuğun ucu taponun kanalında gezer, tansiyon anahtarı taponu kesme çizgisinin altında tutar. Bir pini set etmek, altına girip yukarı itmekle olur; pin ancak **kesme çizgisine tam oturduğunda** bağlanır ve sıradaki pin serbest kalır.
+
+## Telefon
+
+Yatay tut. Maymuncuğu parmakla sürükle (ucu parmağının biraz üstünde durur), alttaki tansiyon çubuğunu çek, sağ alttaki **Sıfırla / İpucu / Duraklat** düğmelerini kullan. Yeni tur başlatmak için ekrana dokun; dikey tutarsan oyun "telefonu yatay çevir" ekranında bekler.
+
+![Telefon: dokunmatik kontroller](screenshot-phone.png)
 
 ## Çalıştırma
 
