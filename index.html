@@ -31,6 +31,7 @@
   .touch-only { display: none; }
   @media (hover: none) {
     body.playing #tools { display: flex; }
+    .screen button { padding: 13px 16px; }
     #status { bottom: 88px; font-size: 12px; }
     #status, #tension { text-shadow: 0 1px 3px var(--background); }
     .touch-only { display: block; }
@@ -38,13 +39,6 @@
     #rotate { display: none; }
   }
   @media (hover: none) and (orientation: portrait) { #rotate { display: grid; } }
-  @media (max-height: 470px) {
-    .screen h1 { font-size: 30px; margin-bottom: 6px; }
-    .screen > div { padding: 16px 20px; }
-    .screen p { font-size: 12px; margin: 5px 0; }
-    #locks { gap: 6px; margin: 10px 0 6px; }
-    #locks button { padding: 6px 9px; font-size: 11px; }
-  }
   .screen { position: fixed; inset: 0; display: none; place-items: center; text-align: center; pointer-events: none; background: color-mix(in srgb, var(--background) 58%, transparent); }
   .screen.show { display: grid; }
   .screen > div { padding: 30px 38px; border-radius: 16px; background: color-mix(in srgb, var(--background) 92%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent); max-width: min(720px, 90vw); max-height: calc(100dvh - 24px); overflow: auto; }
@@ -56,7 +50,44 @@
   #locks button b { font-weight: 600; letter-spacing: 0.08em; }
   #locks button span { font-size: 11px; color: color-mix(in srgb, var(--foreground) 68%, var(--background)); }
   #locks button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .stack { display: flex; flex-direction: column; gap: 9px; width: min(300px, 100%); margin: 18px auto 0; }
+  .screen button { pointer-events: auto; padding: 12px 18px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--foreground) 18%, transparent); background: color-mix(in srgb, var(--foreground) 6%, transparent); color: var(--foreground); font: inherit; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
+  .screen button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  .screen button:active { transform: translateY(1px); }
+  .screen button.primary { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 24%, transparent); font-weight: 600; }
+  .screen button.back { margin-top: 16px; font-size: 12px; }
+  .screen .small { font-size: 12px; }
+  .tagline { color: color-mix(in srgb, var(--foreground) 78%, var(--background)); }
+  .setting { display: flex; align-items: center; gap: 14px; margin: 10px 0; font-size: 13px; letter-spacing: 0.06em; }
+  .setting > span, .setting > label { flex: 1 1 auto; text-align: left; white-space: nowrap; }
+  #settings > div { width: min(430px, 92vw); }
+  .setting button { flex: 0 0 auto; min-width: 92px; padding: 9px 12px; font-size: 12px; }
+  .setting button.switch[aria-pressed="true"] { border-color: var(--green); background: color-mix(in srgb, var(--green) 20%, transparent); }
+  .setting input[type="range"] { flex: 1 1 130px; min-width: 90px; height: 22px; pointer-events: auto; appearance: none; background: transparent; }
+  .setting input[type="range"]::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 24%, transparent); }
+  .setting input[type="range"]::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -6.5px; border: none; border-radius: 50%; background: var(--accent); }
+  .setting input[type="range"]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 24%, transparent); }
+  .setting input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: none; border-radius: 50%; background: var(--accent); }
+  .setting b { flex: 0 0 42px; text-align: right; font-weight: 600; color: var(--accent); }
+  #menu-best { margin-top: 18px; letter-spacing: 0.14em; }
   #help table { margin: 14px auto; border-spacing: 18px 5px; font-size: 13px; text-align: left; }
+
+  /* Kısa ekran (yatay telefon): kartlar tek ekrana sığsın. Temel kurallardan sonra gelmeli. */
+  @media (max-height: 470px) {
+    .screen h1 { font-size: 26px; margin-bottom: 6px; }
+    .screen > div { padding: 14px 20px; }
+    .screen p { font-size: 12px; margin: 5px 0; }
+    #locks { gap: 6px; margin: 10px 0 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #locks button { padding: 6px 9px; font-size: 11px; }
+    .stack { gap: 6px; margin-top: 10px; width: min(300px, 100%); }
+    .screen button { padding: 8px 14px; font-size: 12px; }
+    .screen button.back { margin-top: 8px; }
+    #menu-best, .screen .small { font-size: 11px; margin: 4px 0; }
+    .setting { margin: 5px 0; font-size: 12px; }
+    .setting button { padding: 6px 10px; min-width: 84px; }
+    #settings h1 { font-size: 22px; margin-bottom: 8px; }
+    #settings .small { display: none; }
+  }
 </style>
 <!-- three.js 0.180 and its bloom passes, as one global THREE. It sits next to
      this file so the page runs from a file, a static server, or GitHub Pages
@@ -84,32 +115,67 @@
 <div id="status"></div>
 <div id="rotate"><div>Telefonu yatay çevir</div></div>
 
-<div id="title" class="screen show"><div>
+<div id="menu" class="screen show"><div>
   <h1>KİLİT</h1>
-  <p>Kesitin içi: pinler, yaylar, kesme çizgisi. Maymuncuğu anahtar kanalına sok,<br>sıkışan pini bul, tam kesme çizgisinde bırak.</p>
+  <p class="tagline">Çelik kapı ve araba kapısı kilidinin içini maymuncukla aç.</p>
+  <div class="stack">
+    <button id="play" class="primary">Oyna</button>
+    <button id="menu-settings">Ayarlar</button>
+    <button id="menu-help">Kontroller</button>
+  </div>
+  <p id="menu-best" class="dim small">Rekor · —</p>
+  <p class="key-only dim small"><span class="key">Space</span> oyna · <span class="key">Esc</span> oyun listesi</p>
+</div></div>
+
+<div id="select" class="screen"><div>
+  <h1>KİLİT SEÇ</h1>
+  <p>Kesitin içi: pinler, yaylar, kesme çizgisi. Maymuncuğu anahtar kanalına sok, sıkışan pini bul, tam kesme çizgisinde bırak.</p>
   <div id="locks"></div>
-  <p class="key-only"><span class="key">Space</span> seçili kilidi aç · <span class="key">1–7</span> kilidi seç ve başla</p>
-  <p class="touch-only">Bir kilit seç ve dokun · maymuncuğu parmakla sürükle</p>
-  <p class="dim">? tüm kontroller</p>
+  <p class="key-only small"><span class="key">1–7</span> kilidi seç ve başla · <span class="key">Esc</span> geri</p>
+  <p class="touch-only small">Bir kilit seç, sonra maymuncuğu parmakla sürükle</p>
+  <button id="select-back" class="back">Geri</button>
 </div></div>
 
 <div id="paused" class="screen"><div>
   <h1>DURDU</h1>
   <p>Pinler yerinde duruyor.</p>
-  <p>Devam etmek için <span class="key">Esc</span></p>
-  <p class="leave">Oyun listesine dönmek için <span class="key">Q</span></p>
+  <div class="stack">
+    <button id="resume" class="primary">Devam</button>
+    <button id="paused-settings">Ayarlar</button>
+    <button id="paused-menu">Menü</button>
+  </div>
+  <p class="key-only dim small"><span class="key">Esc</span> devam · <span class="key">Q</span> oyun listesi</p>
+</div></div>
+
+<div id="settings" class="screen"><div>
+  <h1>AYARLAR</h1>
+  <div class="setting">
+    <label for="set-volume">Ses düzeyi</label>
+    <input id="set-volume" type="range" min="0" max="100" step="5" value="80">
+    <b id="set-volume-val">80</b>
+  </div>
+  <div class="setting"><span>Sessiz</span><button id="set-mute" class="switch" aria-pressed="false">Kapalı</button></div>
+  <div class="setting"><span>İpucu çizgisi</span><button id="set-hint" class="switch" aria-pressed="true">Açık</button></div>
+  <div class="setting"><span>Ekran sarsıntısı</span><button id="set-shake" class="switch" aria-pressed="true">Açık</button></div>
+  <div class="setting"><span>Sesi sına</span><button id="set-test">Çal</button></div>
+  <p class="dim small">Ses, sekme arkaya alınınca tarayıcı tarafından kesilir; oyuna dönüp bir yere dokununca geri gelir. Sessiz kaldıysa buradan aç.</p>
+  <button id="settings-back" class="back">Geri</button>
 </div></div>
 
 <div id="over" class="screen"><div>
   <h1 id="over-title">AÇILDI</h1>
   <p id="over-detail"></p>
   <p id="over-best" class="key"></p>
-  <p id="over-next">Sonraki kilit için <span class="key">Space</span></p>
+  <div class="stack">
+    <button id="over-next-lock" class="primary">Sonraki kilit</button>
+    <button id="over-menu">Menü</button>
+  </div>
+  <p id="over-next" class="dim small"><span class="key">Space</span> ile devam</p>
 </div></div>
 
 <div id="help" class="screen"><div>
   <h1>KONTROLLER</h1>
-  <p class="touch-only">Dokunmatik: maymuncuğu parmakla sürükle, alttaki çubukla tansiyonu ayarla,<br>sağ alttaki düğmeler sıfırlama, ipucu ve duraklatma.</p>
+  <p class="touch-only">Dokunmatik: maymuncuğu parmakla sürükle, alttaki çubukla tansiyonu ayarla,<br>sağ alttaki düğmeler sıfırlama, ipucu ve duraklatma. Duraklatınca ayarlar ve menü.</p>
   <table class="key-only">
     <tr><td class="key">Fare</td><td>Maymuncuğu gezdir, pinin altına sok</td></tr>
     <tr><td class="key">← → / A D</td><td>Maymuncuk sağa sola</td></tr>
@@ -118,11 +184,11 @@
     <tr><td class="key">Tekerlek</td><td>Tansiyon</td></tr>
     <tr><td class="key">R</td><td>Pinleri sıfırla, tansiyon normale dönsün</td></tr>
     <tr><td class="key">H</td><td>İpucu çizgisi aç / kapat</td></tr>
-    <tr><td class="key">Space</td><td>Başla, sonraki kilit</td></tr>
-    <tr><td class="key">1 – 7</td><td>Başlık ekranında kilidi seç ve başla</td></tr>
-    <tr><td class="key">Esc / P</td><td>Duraklat, devam</td></tr>
+    <tr><td class="key">Space</td><td>Menüde oyna, sonraki kilit</td></tr>
+    <tr><td class="key">1 – 7</td><td>Kilidi seç ve başla</td></tr>
+    <tr><td class="key">Esc / P</td><td>Duraklat, devam, bir ekran geri</td></tr>
     <tr><td class="key">Q</td><td>Oyun listesine dön</td></tr>
-    <tr><td class="key">M</td><td>Ses aç / kapat</td></tr>
+    <tr><td class="key">M</td><td>Sessiz aç / kapat</td></tr>
   </table>
   <p class="dim">Bir tuşa bas, kapanır</p>
 </div></div>
@@ -291,25 +357,43 @@ function pickPlane(y = 0) {
 }
 
 // Sound, synthesized so the game stays one file. Browsers allow it only after a key press or click.
-let _audio = null, _muted = saved.get('muted', false);
+// Browsers suspend the audio context whenever the tab is hidden, on every phone when the screen locks,
+// and after any long silence; nothing is heard again until something asks it to resume. So every gesture
+// and every return to the tab resumes it, and all sound runs through one master gain the panel moves.
+let _audio = null, _master = null;
+const clampVolume = value => Math.min(1, Math.max(0, Number(value) || 0));
+let _volume = clampVolume(saved.get('volume', 0.8)), _muted = saved.get('muted', false);
+function _applyVolume() { if (_master) _master.gain.value = _muted ? 0 : _volume; }
 function _unlockSound() {
-  try { _audio ??= new AudioContext(); _audio.resume(); } catch {}
+  try {
+    _audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (!_master) {
+      _master = _audio.createGain();
+      _master.connect(_audio.destination);
+      _applyVolume();
+    }
+    if (_audio.state !== 'running') _audio.resume();
+  } catch {}
 }
+for (const type of ['pointerdown', 'keydown', 'touchstart']) addEventListener(type, _unlockSound, { passive: true });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) _unlockSound(); });
 function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volume = 0.15) {
-  if (_muted || _audio?.state !== 'running') return;
+  if (_muted || !_master) return;
+  if (_audio.state !== 'running') { _audio.resume(); return; }
   const t = _audio.currentTime, osc = _audio.createOscillator(), gain = _audio.createGain();
   osc.type = type;
   osc.frequency.setValueAtTime(freq, t);
   osc.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t + seconds);
   gain.gain.setValueAtTime(volume, t);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
-  osc.connect(gain).connect(_audio.destination);
+  osc.connect(gain).connect(_master);
   osc.start(t);
   osc.stop(t + seconds);
 }
 // Noise for knocks, thuds, explosions and mechanical clicks: lower `tone` sounds duller.
 function noise(seconds = 0.15, volume = 0.2, tone = 2000) {
-  if (_muted || _audio?.state !== 'running') return;
+  if (_muted || !_master) return;
+  if (_audio.state !== 'running') { _audio.resume(); return; }
   const t = _audio.currentTime, buffer = _audio.createBuffer(1, Math.ceil(_audio.sampleRate * seconds), _audio.sampleRate);
   const data = buffer.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -319,13 +403,13 @@ function noise(seconds = 0.15, volume = 0.2, tone = 2000) {
   filter.frequency.value = tone;
   gain.gain.setValueAtTime(volume, t);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
-  source.connect(filter).connect(gain).connect(_audio.destination);
+  source.connect(filter).connect(gain).connect(_master);
   source.start(t);
 }
 
 const $ = id => document.getElementById(id);
-let state = 'title', score = 0, best = saved.get('best', null), shake = 0;
-let _helpFrom = 'title';
+let state = 'menu', score = 0, best = saved.get('best', null), shake = 0, _shakeOn = saved.get('shake', true);
+let _helpFrom = 'menu';
 
 // =============================================================================
 // THE GAME — KİLİT: çelik kapı ve araba kapısı kilidinin içi.
@@ -369,7 +453,7 @@ const LOCKS = [
 // Durum
 // ---------------------------------------------------------------------------
 let lock = null, root = null, levelIndex = 0, opened = 0, elapsed = 0, openDone = false, runComplete = false;
-let hintOn = true, hintPref = null, tension = 0.62, tensionTarget = 0.62, statusWas = '';
+let hintOn = true, hintPref = saved.get('hint', null), tension = 0.62, tensionTarget = 0.62, statusWas = '';
 const pickTool = { x: -4.4, y: KEY_FLOOR + 0.46, tx: -4.4, ty: KEY_FLOOR + 0.46, mouse: false };
 const MAT = {}, TEX = {}, _ray = new THREE.Raycaster();
 const _pickPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -Z_PICK);
@@ -634,6 +718,7 @@ function build() {
   }, { passive: false });
 
   lockButtons();
+  screenSetup();
 
   const bar = $('tension').querySelector('.ten-bar');
   const hit = bar.querySelector('.ten-hit');
@@ -1003,6 +1088,7 @@ function finishOpen() {
   const last = opened >= LOCKS.length;
   if (last) runComplete = true;
   levelIndex = (lock.index + 1) % LOCKS.length;
+  $('over-next-lock').textContent = last ? 'Baştan oyna' : 'Sonraki kilit';
   $('over-next').innerHTML = last
     ? 'Baştan oynamak için <span class="key">Space</span>'
     : 'Sonraki kilit için <span class="key">Space</span>';
@@ -1213,11 +1299,19 @@ function lockButtons() {
 // =============================================================================
 // THE FRAME, PART TWO: screens, rounds and the loop. Keep it.
 // =============================================================================
-$('best').textContent = best === null ? '—' : formatScore(best);
+function showBest() {
+  const text = best === null ? '—' : formatScore(best);
+  $('best').textContent = text;
+  $('menu-best').textContent = `Rekor · ${text}`;
+}
+showBest();
 
+// One state, one screen. `won` and `over` share the result card; `playing` shows none of them.
+const SCREEN_OF = { menu: 'menu', select: 'select', settings: 'settings', help: 'help', paused: 'paused', won: 'over', over: 'over' };
 function show(next) {
   state = next;
-  for (const id of ['title', 'paused', 'over', 'help']) $(id).classList.toggle('show', id === next || (id === 'over' && next === 'won'));
+  for (const id of ['menu', 'select', 'settings', 'paused', 'over', 'help']) $(id).classList.toggle('show', id === SCREEN_OF[next]);
+  document.body.classList.toggle('playing', next === 'playing');
 }
 
 function startRound() {
@@ -1232,14 +1326,79 @@ function endRound(won, { title, detail } = {}) {
   if (state !== 'playing') return;
   // A first round that scored nothing sets no best worth cheering.
   const isBest = BEST_IS === 'lower' ? won && (best === null || score < best) : score > (best ?? 0);
-  if (isBest) { best = score; saved.set('best', best); $('best').textContent = formatScore(best); }
+  if (isBest) { best = score; saved.set('best', best); showBest(); }
   $('over-title').textContent = title ?? (won ? 'YOU WIN' : 'GAME OVER');
   $('over-detail').textContent = detail ?? `Score ${formatScore(score)}`;
   $('over-best').textContent = isBest ? 'Yeni rekor!' : '';
+  if (!won) {
+    $('over-next-lock').textContent = 'Tekrar dene';
+    $('over-next').innerHTML = '<span class="key">Space</span> ile yeniden';
+  }
   show(won ? 'won' : 'over');
 }
 
-for (const line of document.querySelectorAll('.leave')) line.hidden = history.length <= 1;
+// One place for the switches, so the M key, the panel and the saved data never disagree.
+let _settingsFrom = 'menu';
+function syncSettings() {
+  const percent = Math.round(_volume * 100);
+  $('set-volume').value = String(percent);
+  $('set-volume-val').textContent = String(percent);
+  $('set-mute').textContent = _muted ? 'Açık' : 'Kapalı';
+  $('set-mute').setAttribute('aria-pressed', String(_muted));
+  $('set-hint').textContent = hintOn ? 'Açık' : 'Kapalı';
+  $('set-hint').setAttribute('aria-pressed', String(hintOn));
+  $('set-shake').textContent = _shakeOn ? 'Açık' : 'Kapalı';
+  $('set-shake').setAttribute('aria-pressed', String(_shakeOn));
+}
+function openSettings(from) { _settingsFrom = from; syncSettings(); show('settings'); }
+
+function screenSetup() {
+  $('play').onclick = () => { opened = 0; score = 0; runComplete = false; show('select'); };
+  $('select-back').onclick = () => show('menu');
+  $('menu-settings').onclick = () => openSettings('menu');
+  $('menu-help').onclick = () => { _helpFrom = 'menu'; show('help'); };
+  $('settings-back').onclick = () => show(_settingsFrom);
+  $('resume').onclick = () => show('playing');
+  $('paused-settings').onclick = () => openSettings('paused');
+  $('paused-menu').onclick = () => { opened = 0; score = 0; runComplete = false; show('menu'); };
+  $('over-next-lock').onclick = () => startRound();
+  $('over-menu').onclick = () => { opened = 0; score = 0; runComplete = false; show('menu'); };
+
+  $('set-volume').addEventListener('input', event => {
+    _volume = clampVolume(Number(event.target.value) / 100);
+    saved.set('volume', _volume);
+    _muted = false;                          // reaching for the slider means the player wants sound
+    saved.set('muted', false);
+    _applyVolume();
+    syncSettings();
+    sound(560, 0.05, 'triangle', 560, 0.1);
+  });
+  $('set-mute').onclick = () => {
+    _muted = !_muted;
+    saved.set('muted', _muted);
+    _applyVolume();
+    syncSettings();
+    if (!_muted) { _unlockSound(); sound(520, 0.08, 'triangle', 760); }
+  };
+  $('set-hint').onclick = () => {
+    hintPref = !hintOn;
+    hintOn = hintPref;
+    saved.set('hint', hintPref);
+    syncSettings();
+  };
+  $('set-shake').onclick = () => {
+    _shakeOn = !_shakeOn;
+    saved.set('shake', _shakeOn);
+    syncSettings();
+  };
+  $('set-test').onclick = () => {
+    _unlockSound();
+    if (_muted) { _muted = false; saved.set('muted', false); _applyVolume(); syncSettings(); }
+    sound(440, 0.16, 'square', 880, 0.18);
+    setTimeout(() => noise(0.12, 0.16, 2400), 180);
+  };
+  syncSettings();
+}
 
 // The loop: keys → fixed-step simulation → draw → render. Game rules never run in draw.
 const STEP = 1 / 120, _clock = new THREE.Clock();
@@ -1248,20 +1407,32 @@ let _accumulator = 0;
 function frame() {
   const dt = Math.min(_clock.getDelta(), 0.1);       // a hidden window must not leap ahead
 
-  if (wasPressed('mute')) { _muted = !_muted; saved.set('muted', _muted); }
+  if (wasPressed('mute')) {
+    _muted = !_muted;
+    saved.set('muted', _muted);
+    _applyVolume();
+    if (state === 'settings') syncSettings();
+  }
   if (state === 'help') {
-    if (_pressed.size) show(_helpFrom);
+    if (_pressed.size || wasClicked(0)) show(_helpFrom);
   } else if (wasPressed('help') && state !== 'playing') {
-    _helpFrom = state;
+    _helpFrom = state === 'settings' ? 'menu' : state;
     show('help');
-  } else if ((state === 'title' || state === 'over' || state === 'won') && wasPressed('pause') && history.length > 1) {
-    history.back();                                      // back to Game Vibes, which opened the game
-  } else if (state === 'title' || state === 'over' || state === 'won') {
+  } else if (state === 'menu' || state === 'select') {
     const kept = typeof screenInput === 'function' && [..._pressed].some(code => screenInput(code));
-    if (!kept && (wasPressed('action') || wasClicked(0))) startRound();
+    if (!kept) {
+      if (wasPressed('action')) { if (state === 'menu') show('select'); else startRound(); }
+      else if (wasPressed('pause') || wasPressed('leave')) { if (state === 'select') show('menu'); else if (history.length > 1) history.back(); }
+      else if (state === 'select' && wasClicked(0)) startRound();
+    }
+  } else if (state === 'settings') {
+    if (wasPressed('pause') || wasPressed('leave')) show(_settingsFrom);
   } else if (state === 'paused') {
-    if (wasPressed('pause') || wasClicked(0)) show('playing');
+    if (wasPressed('pause') || wasPressed('action') || wasClicked(0)) show('playing');
     else if (wasPressed('leave') && history.length > 1) history.back();   // back to Game Vibes, mid-round
+  } else if (state === 'won' || state === 'over') {
+    if (wasPressed('pause') || wasPressed('leave')) show('menu');
+    else if (wasPressed('action') || wasClicked(0)) startRound();
   } else if (wasPressed('pause')) {
     show('paused');
   } else if (wasPressed('leave') && history.length > 1) {
@@ -1284,7 +1455,7 @@ function frame() {
   if (typeof draw === 'function') draw(dt, _accumulator / STEP);
   $('score').textContent = formatScore(score);
   shake = Math.max(0, shake - dt);
-  const shakeX = (Math.random() - 0.5) * shake, shakeY = (Math.random() - 0.5) * shake;
+  const shakeX = _shakeOn ? (Math.random() - 0.5) * shake : 0, shakeY = _shakeOn ? (Math.random() - 0.5) * shake : 0;
   camera.position.x += shakeX;
   camera.position.y += shakeY;
   renderer.render(scene, camera);

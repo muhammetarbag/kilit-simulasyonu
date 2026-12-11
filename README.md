@@ -10,9 +10,25 @@ Tapon, pin yuvaları, yaylar ve kesme çizgisi ayrı katmanlar hâlinde ekstrüd
 
 ## Telefon
 
-Yatay tut. Maymuncuğu parmakla sürükle (ucu parmağının biraz üstünde durur), alttaki tansiyon çubuğunu çek, sağ alttaki **Sıfırla / İpucu / Duraklat** düğmelerini kullan. Yeni tur başlatmak için ekrana dokun; dikey tutarsan oyun "telefonu yatay çevir" ekranında bekler.
+Yatay tut. Menüde **Oyna → kilit seç**, sonra maymuncuğu parmakla sürükle (ucu parmağının biraz üstünde durur), alttaki tansiyon çubuğunu çek, sağ alttaki **Sıfırla / İpucu / Duraklat** düğmelerini kullan. Telefonda `Esc` yok: **Duraklat** düğmesi durdurma ekranını açar, oradan **Devam / Ayarlar / Menü**. Dikey tutarsan oyun "telefonu yatay çevir" ekranında bekler.
 
 ![Telefon: dokunmatik kontroller](screenshot-phone.png)
+
+## Menü ve ayarlar
+
+Oyun ana menüde açılır: **Oyna** kilit seçme ekranına geçer, **Ayarlar** ve **Kontroller** yanında durur. Ayarlar hem menüden hem duraklatma ekranından açılır; hepsi tarayıcıda saklanır (`omarchy-game:kilit:*`).
+
+| Ayar | Ne yapar |
+| --- | --- |
+| Ses düzeyi | Ana ses düzeyi, %0–100. Kaydırıcıyı oynatmak sessizi de kapatır |
+| Sessiz | Tüm sesi keser. `M` tuşu ve bu düğme aynı değeri yazar |
+| İpucu çizgisi | Sıradaki pini gösteren çizgi. `H` ile aynı |
+| Ekran sarsıntısı | Set, overset ve açılış sarsıntısını kapatır |
+| Sesi sına | Tek bir kısa ton çalar; ses duyulmuyorsa sorun burada belli olur |
+
+![Telefon: ayarlar](screenshot-settings.png)
+
+Tarayıcılar sekme arkaya alınınca ses bağlamını askıya alır ve eski sürümde oyun bir daha ses çıkarmıyordu. Artık her dokunuş/tuş ve sekmeye dönüş bağlamı geri açıyor; tüm ses tek bir ana kazanç düğümünden geçtiği için düzey ayarı da anında etkiliyor.
 
 ## Çalıştırma
 
@@ -32,11 +48,11 @@ python3 -m http.server 8000    # http://localhost:8000
 | `[` `]` / tekerlek | Tansiyonu azalt / artır |
 | `R` | Pinleri sıfırla, tansiyon normale dönsün |
 | `H` | İpucu çizgisini aç / kapat (tur sırasında da çalışır) |
-| `Space` | Başla, sonraki kilit |
-| `1` – `7` | Başlık ekranında kilidi seç ve başla |
-| `Esc` / `P` | Duraklat |
+| `Space` | Menüde oyna, sonuç ekranında sonraki kilit |
+| `1` – `7` | Kilidi seç ve başla |
+| `Esc` / `P` | Duraklat, devam, bir ekran geri |
 | `Q` | Oyun listesine dön (tur sırasında da) |
-| `M` | Ses aç / kapat |
+| `M` | Sessiz aç / kapat |
 
 ## Kilitler
 
